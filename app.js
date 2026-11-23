@@ -1,0 +1,323 @@
+let DATA = {
+  fronts:[{id:'302',density:64.63,production:18160.90},{id:'4001',density:53.44,production:23141.37},{id:'4002',density:64.66,production:34531.58},{id:'4003',density:58.19,production:16410.90},{id:'4007',density:63.29,production:30761.96},{id:'4009',density:69.91,production:39612.36}],
+  harvesters:{'302':{'30085':37.14,'8158':3490.28,'8159':406.11,'8160':3577.24,'8169':5325.05,'8182':84.66,'8183':5240.41},'4001':{'60007':5429.38,'60008':8283.38,'6721':7444.51,'6722':45.68,'6989':17.10,'9828':1921.30},'4002':{'60007':6553.53,'6722':6879.47,'6988':9185.15,'6989':9034.05,'6990':2864.47,'9828':14.89},'4003':{'1082':7537.08,'6721':37.26,'9828':22.11,'9829':8814.44}},
+  tractors:{'302':{'6674':1954.33,'6968':15.11,'8095':378.45,'8167':3031.58,'8168':3228.26,'8186':3464.97,'8187':3053.60,'8189':284.75,'8190':213.57,'9879':2419.76,'9882':116.47},'4001':{'600001':16.43,'60009':4240.72,'60013':7794.74,'60014':379,'6525':17.89,'6526':452.85,'6527':3408.40,'6528':1544.43,'6611':1517.25,'6615':2041.58,'6668':214.17,'6967':11.85,'6968':17.10,'6969':17.10,'70086':1467.82},'4002':{'60009':3461.75,'60010':305.14,'6617':993.03,'6668':19.10,'6669':12.99,'6966':6757.81,'6967':6716.32,'6968':4899.88,'6969':5818.03,'70083':13.49,'70085':14.99,'70086':5493.70,'9667':25.30},'4003':{'60013':37.26,'6526':272.01,'6611':28.46,'6615':12.42,'6616':3463.68,'6617':26.66,'6668':6306.76,'6670':6263.64}},
+  truckTotals:{'Próprios':70551.14,'Terceiros':77605.51,'Floresta':13005.39},
+  trucks:{'Próprios':{'6681':252.8,'6682':2390.50,'6697':1906.26,'6699':5412.75,'6700':6416.96,'6960':6880.77,'6961':2758.91,'6962':1104.70,'6963':7329.06,'6964':3607.16,'6965':4738.94,'6995':6792.60,'6996':6987.82,'6997':7132.08,'6999':6839.83},'Terceiros':{'390119':2664.95,'490948':4987.44,'491011':3565.88,'491012':4248.09,'491025':518.21,'491026':221.39,'491035':3012.19,'491036':5333.03,'491037':2996.49,'491046':5298.03,'491148':4858.57,'491160':4845.67,'491164':4774.86,'491165':5381.24,'491170':5208.85,'491175':937.87,'491177':659.01,'491183':3772.05,'491184':3809.66,'491213':5285.01,'49160':5227.02},'Floresta':{'8082':1870.58,'8123':1039.67,'8148':1751.31,'8161':2605.66,'8162':2681.13,'9831':2040.65,'9905':1016.39}},
+  palha:{'Terceiros':{'302':37.6,'4001':46.82,'4002':33.9,'4003':85.39,'4007':26.86,'4009':35.97},'Próprios':{'302':48.72,'4001':24,'4002':17.3,'4003':24.59,'4007':22.16,'4009':29.31}},
+  telemetry:{'4001':{days:30,records:99,motor:662.3833333333,motorRows:75,working:668.75,workingRows:88,equipment:4,dailyMean:7.5994318182,range:'01/10–31/10',sourceFile:'Frente 4003.xlsx'},'4002':{days:30,records:94,motor:630.5166666667,motorRows:62,working:634.2666666667,workingRows:77,equipment:4,dailyMean:8.2372294372,range:'01/10–31/10',sourceFile:'Frente 4002.xlsx'},'4003':{days:30,records:67,motor:474.5166666667,motorRows:50,working:478.85,workingRows:65,equipment:3,dailyMean:7.3669230769,range:'01/10–31/10',sourceFile:'Frente 4001.xlsx'}}
+};
+const REPORTS_KEY='axiagro.monthlyReports.v1';
+const DEFAULT_MONTH='2026-10';
+const defaultData=DATA;
+const defaultTimes=window.AXIAGRO_TEMPOS;
+function readReports(){
+  try{return JSON.parse(localStorage.getItem(REPORTS_KEY)||'{}')||{}}
+  catch{return {}}
+}
+let savedReports=readReports();
+for(const report of Object.values(savedReports)){
+  for(const group of Object.values(report.times||{})){
+    for(const item of group.equipment||[]){
+      if(item.values&&Object.hasOwn(item.values,'Esteira Ligado')){
+        item.values['Hora Elevador']=item.values['Esteira Ligado'];
+        delete item.values['Esteira Ligado'];
+      }
+      if(item.counts&&Object.hasOwn(item.counts,'Esteira Ligado')){
+        item.counts['Hora Elevador']=item.counts['Esteira Ligado'];
+        delete item.counts['Esteira Ligado'];
+      }
+    }
+  }
+}
+if(!savedReports[DEFAULT_MONTH])savedReports[DEFAULT_MONTH]={month:DEFAULT_MONTH,data:defaultData,times:defaultTimes};
+let currentMonth=localStorage.getItem('axiagro.selectedMonth')||DEFAULT_MONTH;
+if(!savedReports[currentMonth])currentMonth=DEFAULT_MONTH;
+DATA=savedReports[currentMonth].data;
+window.AXIAGRO_TEMPOS=savedReports[currentMonth].times||defaultTimes;
+function monthDateParts(month){
+  const [year,number]=month.split('-').map(Number);
+  const names=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+  const short=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  const lastDay=new Date(Date.UTC(year,number,0)).getUTCDate();
+  return {year,number,lastDay,long:names[number-1]+' de '+year,capitalized:names[number-1][0].toUpperCase()+names[number-1].slice(1)+' '+year,range:'01 — '+String(lastDay).padStart(2,'0')+' de '+names[number-1]+' de '+year,shortRange:'01 '+short[number-1]+' — '+String(lastDay).padStart(2,'0')+' '+short[number-1],barCaption:'01 — '+String(lastDay).padStart(2,'0')+' '+short[number-1].toUpperCase()};
+}
+const activeMonthInfo=monthDateParts(currentMonth);
+document.title='Axiagro | Operação '+activeMonthInfo.capitalized;
+document.getElementById('month-label').textContent=activeMonthInfo.capitalized;
+document.getElementById('period-date').textContent=activeMonthInfo.shortRange;
+document.getElementById('current-month-breadcrumb').textContent=activeMonthInfo.capitalized;
+document.getElementById('period-title').textContent=activeMonthInfo.long[0].toUpperCase()+activeMonthInfo.long.slice(1)+' em operação';
+document.getElementById('period-range').textContent=activeMonthInfo.range;
+document.getElementById('production-period-caption').textContent=activeMonthInfo.barCaption;
+document.getElementById('footer-period').textContent='Painel executivo · '+activeMonthInfo.capitalized;
+const monthSelect=document.getElementById('month-select');
+function renderMonthOptions(){
+  const keys=Object.keys(savedReports).sort();
+  monthSelect.innerHTML=keys.map(month=>'<option value="'+month+'"'+(month===currentMonth?' selected':'')+'>'+monthDateParts(month).capitalized+'</option>').join('');
+}
+renderMonthOptions();
+monthSelect.addEventListener('change',()=>{
+  localStorage.setItem('axiagro.selectedMonth',monthSelect.value);
+  location.reload();
+});
+function blankMonthTemplate(month){
+  const frontIds=DATA.fronts.map(front=>String(front.id));
+  const equipmentByFront=ids=>Object.fromEntries(ids.map(id=>[id,{}]));
+  const truckCategories=Object.keys(DATA.truckTotals);
+  const telemetryFronts=['4001','4002','4003'];
+  return {
+    month,
+    fronts:frontIds.map(id=>({id,density:null,production:null})),
+    harvesters:equipmentByFront(frontIds),
+    tractors:equipmentByFront(frontIds),
+    truckTotals:Object.fromEntries(truckCategories.map(category=>[category,null])),
+    trucks:Object.fromEntries(truckCategories.map(category=>[category,{}])),
+    palha:{Terceiros:Object.fromEntries(frontIds.map(id=>[id,null])),Próprios:Object.fromEntries(frontIds.map(id=>[id,null]))},
+    telemetry:Object.fromEntries(telemetryFronts.map(id=>[id,{days:null,sourceFile:'',equipment:[]}]))
+  };
+}
+function numberIsValid(value){return typeof value==='number'&&Number.isFinite(value)}
+function normalizeMonthlyReport(input,month){
+  if(!input||!Array.isArray(input.fronts)||!input.fronts.length)throw Error('Preencha a lista de frentes.');
+  const fronts=input.fronts.map(front=>{
+    if(front.id===undefined||!numberIsValid(front.density)||!numberIsValid(front.production))throw Error('Cada frente precisa de identificador, densidade e produção numéricos.');
+    return {id:String(front.id),density:front.density,production:front.production};
+  });
+  for(const key of ['harvesters','tractors','trucks','truckTotals','palha']){
+    if(!input[key]||typeof input[key]!=='object')throw Error('Está faltando a seção "'+key+'" no modelo.');
+  }
+  for(const category of ['Próprios','Terceiros','Floresta']){
+    if(!numberIsValid(input.truckTotals[category]))throw Error('Informe o total geral de caminhões para '+category+'.');
+    if(!input.trucks[category]||typeof input.trucks[category]!=='object')throw Error('Está faltando a lista de caminhões de '+category+'.');
+  }
+  for(const key of ['Terceiros','Próprios']){
+    if(!input.palha[key]||typeof input.palha[key]!=='object')throw Error('Está faltando a palhada de '+key+'.');
+  }
+  for(const front of fronts){
+    for(const category of ['Terceiros','Próprios']){
+      const value=input.palha[category][front.id];
+      if(!numberIsValid(value))throw Error('Informe o tempo de palhada de '+category+' na frente '+front.id+'.');
+    }
+  }
+  for(const [fleet,frontMap] of [['colhedoras',input.harvesters],['trações',input.tractors],['caminhões',input.trucks]]){
+    for(const [group,vehicles] of Object.entries(frontMap)){
+      if(!vehicles||typeof vehicles!=='object')throw Error('A lista de '+fleet+' em '+group+' precisa ser um objeto de equipamentos.');
+      for(const [equipment,value] of Object.entries(vehicles)){
+        if(!numberIsValid(value))throw Error('O valor do equipamento '+equipment+' em '+group+' precisa ser numérico.');
+      }
+    }
+  }
+  const timeFieldsMap={
+    motorLigado:'Motor Ligado',motorDesligado:'Motor Desligado',trabalhando:'Trabalhando',
+    parada:'Parada',auxProdutiva:'Aux. Produtiva',manobra:'Manobra',motorOcioso:'Motor Ocioso',
+    esteiraLigado:'Hora Elevador',horaElevador:'Hora Elevador',tempoPatio:'Tempo Pátio'
+  };
+  const times={};
+  const telemetry={};
+  for(const [frontId,group] of Object.entries(input.telemetry||{})){
+    if(!Array.isArray(group.equipment||[]))throw Error('A telemetria da frente '+frontId+' precisa ter uma lista de equipamentos.');
+    const items=(group.equipment||[]).map(item=>{
+      if(item.equipment===undefined||item.equipment===null||item.equipment==='')throw Error('Cada registro de tempo precisa de um identificador de equipamento.');
+      const values={},counts={};
+      for(const [jsonKey,label] of Object.entries(timeFieldsMap)){
+        const value=item[jsonKey];
+        if(value!==null&&value!==undefined&&value!==''){
+          if(!numberIsValid(value))throw Error('O tempo "'+jsonKey+'" do equipamento '+item.equipment+' precisa ser numérico.');
+          values[label]=value;counts[label]=1;
+        }
+      }
+      return {equipment:String(item.equipment),rows:Number(item.days||0),days:Number(item.days||0),values,counts};
+    });
+    times[String(frontId)]={sourceFile:group.sourceFile||'Informado manualmente',days:Number(group.days||0),equipmentCount:items.length,equipment:items};
+    const totalFor=label=>items.reduce((sum,item)=>sum+(numberIsValid(item.values[label])?item.values[label]:0),0);
+    telemetry[String(frontId)]={days:Number(group.days||0),records:items.reduce((sum,item)=>sum+item.rows,0),motor:totalFor('Motor Ligado'),motorRows:items.reduce((sum,item)=>sum+(item.counts['Motor Ligado']||0),0),working:totalFor('Trabalhando'),workingRows:items.reduce((sum,item)=>sum+(item.counts['Trabalhando']||0),0),equipment:items.length,sourceFile:group.sourceFile||'Informado manualmente',range:'01/'+month.slice(5)+'–'+monthDateParts(month).lastDay+'/'+month.slice(0,4)};
+  }
+  return {month,data:{fronts,harvesters:input.harvesters,tractors:input.tractors,truckTotals:input.truckTotals,trucks:input.trucks,palha:input.palha,telemetry},times};
+}
+function openMonthDialog(){
+  const dialog=document.getElementById('month-dialog');
+  const [year,month]=currentMonth.split('-').map(Number);
+  const next=new Date(Date.UTC(year,month,1));
+  const newMonth=next.getUTCFullYear()+'-'+String(next.getUTCMonth()+1).padStart(2,'0');
+  document.getElementById('new-month').value=newMonth;
+  document.getElementById('month-json').value='';
+  document.getElementById('month-form-message').textContent='';
+  dialog.showModal();
+}
+document.getElementById('add-month-button').addEventListener('click',openMonthDialog);
+function reportToJsonShape(month,report){
+  const reverseFields={
+    'Motor Ligado':'motorLigado','Motor Desligado':'motorDesligado','Trabalhando':'trabalhando',
+    'Parada':'parada','Aux. Produtiva':'auxProdutiva','Manobra':'manobra',
+    'Motor Ocioso':'motorOcioso',
+    'Hora Elevador':'horaElevador','Tempo Pátio':'tempoPatio'
+  };
+  const telemetry=Object.fromEntries(Object.entries(report.times||{}).map(([front,group])=>[
+    front,{
+      days:group.days,
+      sourceFile:group.sourceFile,
+      equipment:group.equipment.map(item=>{
+        const row={equipment:item.equipment,days:item.days};
+        for(const [label,key] of Object.entries(reverseFields))
+          if(Object.hasOwn(item.values,label))row[key]=item.values[label];
+        return row;
+      })
+    }
+  ]));
+  return {month,fronts:report.data.fronts,harvesters:report.data.harvesters,tractors:report.data.tractors,
+    truckTotals:report.data.truckTotals,trucks:report.data.trucks,palha:report.data.palha,telemetry};
+}
+document.getElementById('export-month-button').addEventListener('click',()=>{
+  const report=savedReports[currentMonth];
+  const blob=new Blob([JSON.stringify(reportToJsonShape(currentMonth,report),null,2)],{type:'application/json'});
+  const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download='axiagro-'+currentMonth+'.json';link.click();URL.revokeObjectURL(link.href);
+});
+document.getElementById('close-month-dialog').addEventListener('click',()=>document.getElementById('month-dialog').close());
+document.getElementById('load-month-file').addEventListener('click',()=>document.getElementById('month-json-file').click());
+document.getElementById('month-json-file').addEventListener('change',async event=>{
+  const file=event.target.files[0];if(!file)return;
+  document.getElementById('month-json').value=await file.text();
+  document.getElementById('month-form-message').textContent='Arquivo carregado. Confira o mês e salve o relatório.';
+});
+document.getElementById('download-month-template').addEventListener('click',()=>{
+  const month=document.getElementById('new-month').value;
+  if(!month){document.getElementById('month-form-message').textContent='Escolha o mês e o ano para montar o modelo.';return}
+  const blob=new Blob([JSON.stringify(blankMonthTemplate(month),null,2)],{type:'application/json'});
+  const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download='modelo-axiagro-'+month+'.json';link.click();URL.revokeObjectURL(link.href);
+});
+document.getElementById('save-month-button').addEventListener('click',()=>{
+  const month=document.getElementById('new-month').value;
+  const message=document.getElementById('month-form-message');
+  if(!month){message.textContent='Escolha o mês e o ano.';return}
+  try{
+    const normalized=normalizeMonthlyReport(JSON.parse(document.getElementById('month-json').value),month);
+    if(savedReports[month]&&!confirm('Esse mês já existe. Deseja substituir os dados cadastrados?'))return;
+    savedReports[month]=normalized;
+    localStorage.setItem(REPORTS_KEY,JSON.stringify(savedReports));
+    localStorage.setItem('axiagro.selectedMonth',month);
+    location.reload();
+  }catch(error){message.textContent='Não foi possível salvar: '+error.message}
+});
+const total=DATA.fronts.reduce((s,f)=>s+f.production,0);
+const avg=DATA.fronts.reduce((s,f)=>s+f.density,0)/DATA.fronts.length;
+const truckTotal=Object.values(DATA.truckTotals).reduce((a,b)=>a+b,0);
+const motorTotal=Object.values(DATA.telemetry).reduce((s,t)=>s+t.motor,0);
+const topProduction=DATA.fronts.reduce((a,b)=>a.production>b.production?a:b);
+const topDensity=DATA.fronts.reduce((a,b)=>a.density>b.density?a:b);
+const topTruck=Object.entries(DATA.truckTotals).reduce((a,b)=>a[1]>b[1]?a:b);
+const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
+const fmt=n=>new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n);
+const fmt0=n=>new Intl.NumberFormat('pt-BR',{maximumFractionDigits:0}).format(n);
+const pct=(n,d)=>d?(n/d*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%':'0%';
+const el=id=>document.getElementById(id);
+el('kpi-production').textContent=fmt(total)+' t';
+const motorValueRows=Object.values(DATA.telemetry).reduce((sum,t)=>sum+(t.motorRows||0),0);
+el('kpi-motor-hours').textContent=motorValueRows?fmt(motorTotal)+' h':'—';
+el('kpi-motor-note').textContent=motorValueRows?'Parcial · '+Object.values(DATA.telemetry).filter(t=>t.motorRows||t.motor!==null).length+' frentes com registros':'Sem valores de horas motor';
+el('executive-headline').textContent='F'+topProduction.id+' lidera produção e densidade; '+topTruck[0].toLowerCase()+' representam '+pct(topTruck[1],truckTotal)+' do transporte informado.';
+el('insight-production').textContent='F'+topProduction.id+' · '+fmt(topProduction.production)+' t';
+el('insight-density').textContent='F'+topDensity.id+' · '+fmt(topDensity.density)+' t';
+el('insight-truck').textContent=topTruck[0]+' · '+pct(topTruck[1],truckTotal);
+el('kpi-density').textContent=fmt(avg)+' t';
+el('kpi-trucks').textContent=fmt(truckTotal)+' t';
+el('production-total-caption').textContent=fmt(total)+' t';
+el('density-average').textContent=fmt(avg)+' t';
+el('truck-total').textContent=fmt(truckTotal)+' t';
+el('audit-production').textContent='A soma das seis frentes resulta em '+fmt(total)+' t.';
+el('audit-telemetry').textContent=currentMonth===DEFAULT_MONTH?'Horas somadas das linhas disponíveis; os filtros internos das exportações 4001/4003 estão invertidos. A coluna “Esteira Ligado” foi tratada como hora elevador.':'Horas e campos agregados conforme os dados cadastrados para este mês.';
+el('telemetry-warning-copy').textContent=currentMonth===DEFAULT_MONTH?'A atribuição segue o filtro interno da planilha: os arquivos Frente 4001 e Frente 4003 correspondem às frentes opostas. Células vazias não são somadas; valores mensais acima de 744 h por equipamento ficam destacados para validação. A coluna “Esteira Ligado” está apresentada como hora elevador.':'Valores agregados por equipamento e frente conforme o cadastro do mês. Campos vazios não são somados; valores acima de 744 h por equipamento são destacados. Hora elevador e pátio aparecem quando informados.';
+el('production-period-caption').textContent=activeMonthInfo.barCaption;
+el('source-manual-period').textContent=activeMonthInfo.shortRange;
+const maxProd=Math.max(...DATA.fronts.map(f=>f.production));
+el('production-chart').innerHTML=DATA.fronts.map(f=>'<button class="bar-row" data-front="'+f.id+'" title="Filtrar frente '+f.id+'"><span class="bar-label">F'+f.id+'</span><span class="bar-track"><span class="bar-fill" style="width:'+(f.production/maxProd*100).toFixed(2)+'%"></span></span><span class="bar-value">'+fmt0(f.production)+'<small> t</small></span></button>').join('');
+const maxDensity=Math.max(...DATA.fronts.map(f=>f.density));
+el('density-list').innerHTML=DATA.fronts.map(f=>'<div class="density-row"><span class="density-front">F'+f.id+'</span><span class="density-meter"><i style="width:'+(f.density/maxDensity*100).toFixed(1)+'%"></i></span><b>'+fmt(f.density)+' <small>t</small></b></div>').join('');
+function renderFrontTable(query=''){
+ const fronts=DATA.fronts.filter(f=>f.id.includes(query.replace(/^F/i,'').trim()));
+ el('front-table').innerHTML=fronts.map(f=>'<tr><td><span class="front-id"><i></i>F'+f.id+'</span></td><td>'+fmt(f.density)+' <span class="muted">t</span></td><td class="strong-cell">'+fmt(f.production)+' <span class="muted">t</span></td><td><div class="share-cell"><span class="tiny-progress"><i style="width:'+(f.production/total*100).toFixed(1)+'%"></i></span><b>'+pct(f.production,total)+'</b></div></td><td>'+fmt(f.production/f.density)+' <span class="muted">t</span></td></tr>').join('')||'<tr><td colspan="5" class="empty-state">Nenhuma frente encontrada.</td></tr>';
+ el('front-count').textContent=fronts.length+' de '+DATA.fronts.length+' frentes';
+}
+renderFrontTable();
+el('front-search').addEventListener('input',e=>{renderFrontTable(e.target.value);el('clear-filter').hidden=!e.target.value});
+el('clear-filter').addEventListener('click',()=>{el('front-search').value='';renderFrontTable();el('clear-filter').hidden=true});
+document.querySelectorAll('.bar-row').forEach(b=>b.addEventListener('click',()=>{el('front-search').value=b.dataset.front;renderFrontTable(b.dataset.front);el('clear-filter').hidden=false;el('frentes').scrollIntoView({behavior:'smooth',block:'center'})}));
+// Summarized production by equipment fleet and operational front.
+const fleetRows=DATA.fronts.filter(f=>DATA.harvesters[f.id]&&DATA.tractors[f.id]).map(f=>({id:f.id,harvesters:sum(DATA.harvesters[f.id]),tractors:sum(DATA.tractors[f.id])}));
+const maxFleet=Math.max(...fleetRows.flatMap(f=>[f.harvesters,f.tractors]));
+el('fleet-front-chart').innerHTML=fleetRows.map(f=>'<div class="fleet-front-row"><div class="fleet-front-label">F'+f.id+'</div><div class="fleet-bars"><div class="fleet-series"><span class="fleet-bar-track"><i class="fleet-bar-harvester" style="width:'+(f.harvesters/maxFleet*100).toFixed(1)+'%"></i></span><b>'+fmt(f.harvesters)+' t</b></div><div class="fleet-series"><span class="fleet-bar-track"><i class="fleet-bar-tractor" style="width:'+(f.tractors/maxFleet*100).toFixed(1)+'%"></i></span><b>'+fmt(f.tractors)+' t</b></div></div></div>').join('');
+el('fleet-records-caption').textContent=fleetRows.length+' frentes nas duas frotas';
+const fleetColors={'Próprios':'#347b60','Terceiros':'#79a96e','Floresta':'#b8c987'};
+el('truck-cards').innerHTML=Object.entries(DATA.truckTotals).map(([cat,value])=>'<article class="truck-card"><div class="truck-card-head"><span class="truck-color" style="background:'+fleetColors[cat]+'"></span>'+cat+'<span class="truck-count">'+Object.keys(DATA.trucks[cat]).length+' veículos listados</span></div><b>'+fmt(value)+' <small>t</small></b><div class="truck-card-bottom"><span>'+pct(value,truckTotal)+' do transporte informado</span><span class="match-tag">Total geral</span></div></article>').join('');
+el('truck-chart').innerHTML=Object.entries(DATA.truckTotals).map(([cat,value])=>'<div class="truck-chart-row"><div class="truck-chart-label"><span class="truck-color" style="background:'+fleetColors[cat]+'"></span><b>'+cat+'</b><strong>'+fmt(value)+' t</strong><small>'+pct(value,truckTotal)+'</small></div><div class="truck-chart-track"><i style="width:'+(value/truckTotal*100).toFixed(2)+'%;background:'+fleetColors[cat]+'"></i></div></div>').join('');
+// Operational-time summaries, grouped by the front named in each workbook filter.
+const equipmentTimes=window.AXIAGRO_TEMPOS;
+const timeFields=[
+  ['Motor Ligado','Motor ligado'],
+  ['Hora Elevador','Hora elevador'],
+  ['Motor Desligado','Motor desligado'],
+  ['Trabalhando','Trabalhando'],
+  ['Parada','Parada'],
+  ['Aux. Produtiva','Aux. produtiva'],
+  ['Manobra','Manobra'],
+  ['Motor Ocioso','Motor ocioso'],
+  ['Tempo Pátio','Tempo pátio']
+];
+const timeFrontSelect=el('time-front');
+function renderEquipmentTimes(){
+  const selected=timeFrontSelect.value;
+  const fronts=selected==='todas'?Object.keys(equipmentTimes):[selected];
+  const records=fronts.flatMap(front=>equipmentTimes[front].equipment.map(eq=>({front,...eq})));
+  const valueTotal=(rows,key)=>rows.reduce((n,row)=>n+(Number.isFinite(row.values[key])?row.values[key]:0),0);
+  const motorTotalShown=valueTotal(records,'Motor Ligado');
+  const workingTotalShown=valueTotal(records,'Trabalhando');
+  const motorCount=records.reduce((n,row)=>n+(row.counts['Motor Ligado']||0),0);
+  const workingCount=records.reduce((n,row)=>n+(row.counts['Trabalhando']||0),0);
+  const numberOfEquipments=records.length;
+  el('time-kpis').innerHTML='<div class="time-summary-card"><span>Equipamentos com registros</span><b>'+numberOfEquipments+'</b></div><div class="time-summary-card"><span>Motor ligado · soma disponível</span><b>'+(motorCount?fmt(motorTotalShown)+' h*':'—')+'</b></div><div class="time-summary-card"><span>Trabalhando · soma disponível</span><b>'+(workingCount?fmt(workingTotalShown)+' h*':'—')+'</b></div>';
+  const chartMax=Math.max(1,...records.map(x=>x.values['Motor Ligado']||0));
+  el('equipment-hours-chart').innerHTML=records.map(x=>'<div class="equipment-hour-row"><span>F'+x.front+' · '+x.equipment+'</span><i><b style="width:'+((x.values['Motor Ligado']||0)/chartMax*100).toFixed(1)+'%"></b></i><strong>'+fmt(x.values['Motor Ligado']||0)+' h</strong></div>').join('');
+  const elevatorRecords=records.filter(x=>Number.isFinite(x.values['Hora Elevador']));
+  const elevatorMax=Math.max(1,...elevatorRecords.map(x=>x.values['Hora Elevador']));
+  el('elevator-hours-list').innerHTML=elevatorRecords.length?elevatorRecords
+    .sort((a,b)=>b.values['Hora Elevador']-a.values['Hora Elevador'])
+    .map(x=>'<div class="elevator-hour-row"><span class="elevator-front">F'+x.front+'</span><b class="elevator-equipment">'+x.equipment+'</b><i><b style="width:'+(x.values['Hora Elevador']/elevatorMax*100).toFixed(1)+'%"></b></i><strong>'+fmt(x.values['Hora Elevador'])+' h</strong></div>').join('')
+    :'<p class="empty-elevator">Hora elevador não informada para a seleção atual.</p>';
+  el('equipment-time-head').innerHTML='<tr><th>FRENTE / EQUIPAMENTO</th>'+timeFields.map(([key,label])=>'<th>'+label+' · h*</th>').join('')+'</tr>';
+  el('equipment-time-body').innerHTML=fronts.map(front=>{
+    const data=equipmentTimes[front],items=data.equipment;
+    const group='<tr class="time-front-group"><td colspan="11">F'+front+' <span>'+items.length+' equipamentos · '+data.sourceFile+' · '+data.days+' dias com registros</span></td></tr>';
+    const rows=items.map(item=>'<tr><td class="time-equipment-id">'+item.equipment+' <small>'+item.days+' dias</small></td>'+timeFields.map(([key])=>{
+      const value=item.values[key];
+      if(!Number.isFinite(value))return '<td class="time-missing" title="Sem valor numérico neste equipamento">—</td>';
+      const isOutlier=value>744||value<0;
+      const validCount=item.counts[key]||0;
+      return '<td class="'+(isOutlier?'time-anomaly':'')+'" title="'+(isOutlier?'Valor fora do limite de 744 h no período; conferir a fonte':'Soma das células numéricas disponíveis')+' · '+validCount+' registros com valor">'+fmt(value)+'</td>';
+    }).join('')+'</tr>').join('');
+    const subtotal='<tr class="time-subtotal"><td>Subtotal F'+front+'</td>'+timeFields.map(([key])=>{const value=valueTotal(items,key),bad=value>744||value<0;return '<td class="'+(bad?'time-anomaly':'')+'">'+fmt(value)+'</td>'}).join('')+'</tr>';
+    return group+rows+subtotal;
+  }).join('');
+}
+timeFrontSelect.addEventListener('change',renderEquipmentTimes);
+renderEquipmentTimes();
+Object.entries(DATA.telemetry).forEach(([front,t])=>{
+  const source=el('source-'+front),fileName=el('source-name-'+front);
+  if(source)source.textContent=(currentMonth===DEFAULT_MONTH?'filtro F'+front+' · ':'')+t.equipment+' equipamentos';
+  if(fileName)fileName.textContent=t.sourceFile||('Frente '+front);
+});
+const hasElevator=Object.values(equipmentTimes).some(group=>group.equipment.some(item=>Number.isFinite(item.values['Hora Elevador'])));
+const hasPatio=Object.values(equipmentTimes).some(group=>group.equipment.some(item=>Number.isFinite(item.values['Tempo Pátio'])));
+const elevatorEquipmentCount=Object.values(equipmentTimes).reduce((n,group)=>n+group.equipment.filter(item=>Number.isFinite(item.values['Hora Elevador'])).length,0);
+const elevatorHours=Object.values(equipmentTimes).reduce((n,group)=>n+group.equipment.reduce((sum,item)=>sum+(Number.isFinite(item.values['Hora Elevador'])?item.values['Hora Elevador']:0),0),0);
+el('elevator-status').textContent=hasElevator?fmt(elevatorHours)+' h em '+elevatorEquipmentCount+' equipamentos.':'Não informada neste mês.';
+el('elevator-badge').textContent=hasElevator?fmt(elevatorHours)+' h':'SEM DADO';
+el('patio-status').textContent=hasPatio?'Informado para '+Object.values(equipmentTimes).reduce((n,group)=>n+group.equipment.filter(item=>Number.isFinite(item.values['Tempo Pátio'])).length,0)+' equipamentos.':'Não informado neste mês.';
+el('patio-badge').textContent=hasPatio?'INFORMADO':'SEM DADO';
+el('palha-table').innerHTML=DATA.fronts.map(f=>'<tr><td><span class="mini-front">F'+f.id+'</span></td><td>'+fmt(DATA.palha.Terceiros[f.id])+'</td><td>'+fmt(DATA.palha.Próprios[f.id])+'</td></tr>').join('');
+// Executive CSV: front summaries, fleet summaries and available time indicators.
+el('download-csv').addEventListener('click',()=>{const rows=[['Grupo','Frente / Frota','Indicador','Valor','Unidade']];for(const f of DATA.fronts)rows.push(['Frente','F'+f.id,'Densidade',f.density,'t'],['Frente','F'+f.id,'Produção geral',f.production,'t']);for(const f of fleetRows)rows.push(['Frota de equipamentos','F'+f.id,'Colhedoras',f.harvesters,'t'],['Frota de equipamentos','F'+f.id,'Trações',f.tractors,'t']);for(const [cat,value]of Object.entries(DATA.truckTotals))rows.push(['Frota de caminhões',cat,'Produção',value,'t']);for(const [front,t]of Object.entries(DATA.telemetry))rows.push(['Tempos operacionais','F'+front,'Motor ligado',t.motor,'h*'],['Tempos operacionais','F'+front,'Trabalhando',t.working,'h*']);for(const [front,group]of Object.entries(equipmentTimes))for(const item of group.equipment)for(const [field,label]of timeFields)rows.push(['Tempo por equipamento','F'+front+' · '+item.equipment,label,Object.hasOwn(item.values,field)?item.values[field]:'', 'h*']);const csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(';')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='axiagro-resumo-executivo-'+currentMonth+'.csv';a.click();URL.revokeObjectURL(a.href)});
+el('print-button').addEventListener('click',()=>window.print());
+el('presentation-button').addEventListener('click',async()=>{if(!document.fullscreenElement){await document.documentElement.requestFullscreen?.();document.body.classList.add('presentation-mode')}else{await document.exitFullscreen?.();document.body.classList.remove('presentation-mode')}});document.addEventListener('fullscreenchange',()=>{document.body.classList.toggle('presentation-mode',Boolean(document.fullscreenElement));el('presentation-button').querySelector('span').textContent=document.fullscreenElement?'Sair da apresentação':'Apresentar'});
+el('menu-toggle').addEventListener('click',()=>el('sidebar').classList.toggle('sidebar-open'));
+document.querySelectorAll('.nav-link').forEach(a=>a.addEventListener('click',()=>{document.querySelectorAll('.nav-link').forEach(x=>x.classList.remove('active'));a.classList.add('active');el('sidebar').classList.remove('sidebar-open')}));
+if('IntersectionObserver'in window){const obs=new IntersectionObserver(entries=>{const visible=entries.filter(x=>x.isIntersecting).sort((a,b)=>b.intersectionRatio-a.intersectionRatio)[0];if(visible)document.querySelectorAll('.nav-link').forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+visible.target.id))},{rootMargin:'-18% 0px -68% 0px',threshold:[0,.2,.5]});document.querySelectorAll('main > section[id], main[id]').forEach(section=>obs.observe(section))}

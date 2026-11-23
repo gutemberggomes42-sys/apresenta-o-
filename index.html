@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123c32">
+  <title>Axiagro | Operação Outubro 2026</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#inicio" aria-label="Axiagro, início">
+        <span class="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4c-1 8-5 13-12 15 7 1 11 6 12 17 1-11 5-16 12-17C25 17 21 12 20 4Z" fill="currentColor"/><path d="M7 24c4 0 7 2 9 6M33 24c-4 0-7 2-9 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+        <span class="brand-name">axiagro<span>OPERAÇÃO</span></span>
+      </a>
+      <div class="period-label">RELATÓRIO MENSAL</div>
+      <div class="period-card month-card"><span class="period-icon">◷</span><span class="month-picker-copy"><b id="month-label">Outubro 2026</b><small id="period-date">01 out — 31 out</small><select id="month-select" aria-label="Selecionar mês do relatório"></select></span></div>
+      <button id="add-month-button" class="add-month-button">＋ Adicionar outro mês</button>
+      <button id="export-month-button" class="export-month-button">↓ Baixar este mês (JSON)</button>
+      <div class="nav-label">PAINEL</div>
+      <nav class="navigation">
+        <a class="nav-link active" href="#inicio"><span>◫</span>Visão geral</a>
+        <a class="nav-link" href="#frentes"><span>▤</span>Frentes</a>
+        <a class="nav-link" href="#equipamentos"><span>⚙</span>Frotas e equipamentos</a>
+        <a class="nav-link" href="#transporte"><span>▰</span>Transporte</a>
+        <a class="nav-link" href="#tempos"><span>◴</span>Tempos operacionais</a>
+        <a class="nav-link" href="#fontes"><span>▧</span>Fontes &amp; conferência</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="side-note-icon">i</div>
+        <p>Resumo executivo para apresentação à diretoria.</p>
+        <span>AXIAGRO · 2026</span>
+      </div>
+    </aside>
+
+    <main class="main-content" id="inicio">
+      <header class="topbar">
+        <button class="menu-toggle" id="menu-toggle" aria-label="Abrir navegação">☰</button>
+        <div class="breadcrumb">Operações <span>/</span> Relatórios mensais <span>/</span> <b id="current-month-breadcrumb">Outubro 2026</b></div>
+        <div class="topbar-actions"><span class="status-pill"><i></i>Relatório consolidado</span><button id="presentation-button" class="presentation-button" title="Entrar em modo de apresentação">⛶ <span>Apresentar</span></button><button id="download-csv" class="download-button" title="Baixar resumo executivo em CSV">↓ <span>CSV</span></button><button id="print-button" class="icon-button" title="Imprimir ou salvar em PDF" aria-label="Imprimir relatório">⤓</button></div>
+      </header>
+
+      <section class="page-intro">
+        <div><div class="eyebrow"><span></span> DESEMPENHO OPERACIONAL</div><h1 id="period-title">Outubro em operação</h1><p class="intro-subtitle">Resumo executivo de produção, qualidade e desempenho das frotas Axiagro.</p></div>
+        <div class="date-display"><span class="date-icon">▦</span><span><small>PERÍODO ANALISADO</small><b id="period-range">01 — 31 de outubro de 2026</b></span></div>
+      </section>
+
+      <section class="kpi-grid" aria-label="Indicadores principais">
+        <article class="kpi-card primary-kpi"><div class="kpi-top"><span>Produção total</span><span class="kpi-icon">↗</span></div><div class="kpi-value" id="kpi-production">—</div><div class="kpi-foot"><span class="mini-dot"></span>Soma das 6 frentes informadas</div></article>
+        <article class="kpi-card"><div class="kpi-top"><span>Horas motor*</span><span class="kpi-icon soft">◴</span></div><div class="kpi-value" id="kpi-motor-hours">—</div><div class="kpi-foot" id="kpi-motor-note">Parcial · 3 frentes nas exportações</div><div class="kpi-accent"></div></article>
+        <article class="kpi-card"><div class="kpi-top"><span>Densidade média</span><span class="kpi-icon soft">◉</span></div><div class="kpi-value" id="kpi-density">—</div><div class="kpi-foot">Média simples entre as frentes · t</div><div class="kpi-accent accent-lime"></div></article>
+        <article class="kpi-card"><div class="kpi-top"><span>Transporte informado</span><span class="kpi-icon soft">▰</span></div><div class="kpi-value" id="kpi-trucks">—</div><div class="kpi-foot">Próprios, terceiros e floresta · t</div><div class="kpi-accent accent-gold"></div></article>
+      </section>
+
+      <section class="content-grid overview-grid">
+        <article class="panel production-panel" id="frentes">
+          <div class="panel-heading"><div><div class="section-kicker">RESULTADO POR ÁREA</div><h2>Produção por frente</h2><p>Volume produzido no período, em toneladas.</p></div><div class="panel-menu" id="production-period-caption">01 — 31 OUT <span>⌄</span></div></div>
+          <div class="chart-legend"><span><i class="legend-dot"></i>Produção (t)</span><span class="legend-note">Clique em uma frente para filtrar</span></div>
+          <div class="bar-chart" id="production-chart"></div>
+          <div class="chart-bottom"><span>Frentes de operação</span><b id="production-total-caption"></b></div>
+        </article>
+        <article class="panel density-panel">
+          <div class="panel-heading"><div><div class="section-kicker">QUALIDADE DA MATÉRIA-PRIMA</div><h2>Densidade por frente</h2><p>Toneladas por unidade, conforme dados enviados.</p></div><span class="round-icon">◉</span></div>
+          <div id="density-list" class="density-list"></div>
+          <div class="density-summary"><span>Média simples</span><b id="density-average"></b></div>
+        </article>
+      </section>
+
+      <section class="executive-insights" aria-label="Destaques executivos">
+        <div class="insight-lead"><span class="insight-spark">✦</span><div><small>LEITURA EXECUTIVA</small><b id="executive-headline"></b></div></div>
+        <div class="insight-metric"><span>Maior produção</span><b id="insight-production"></b></div>
+        <div class="insight-metric"><span>Maior densidade</span><b id="insight-density"></b></div>
+        <div class="insight-metric"><span>Maior frota de transporte</span><b id="insight-truck"></b></div>
+      </section>
+
+      <section class="panel data-panel">
+        <div class="panel-heading data-heading"><div><div class="section-kicker">DETALHAMENTO</div><h2>Resumo das frentes</h2><p>Compare os principais indicadores operacionais.</p></div><div class="table-tools"><label class="search-box"><span>⌕</span><input id="front-search" type="search" placeholder="Buscar frente..." aria-label="Buscar frente"></label><button id="clear-filter" class="clear-filter" hidden>Limpar filtro ×</button></div></div>
+        <div class="table-wrap"><table><thead><tr><th>FRENTE</th><th>DENSIDADE</th><th>PRODUÇÃO</th><th>PARTICIPAÇÃO</th><th>VOLUME / DENSIDADE</th></tr></thead><tbody id="front-table"></tbody></table></div>
+        <div class="table-footer"><span id="front-count"></span><span>Produção e densidade conforme valores informados</span></div>
+      </section>
+
+      <section class="section-block" id="equipamentos">
+        <div class="section-title"><div><div class="section-kicker">PRODUÇÃO POR FROTA OPERACIONAL</div><h2>Colhedoras e trações por frente</h2><p>Subtotais das duas frotas, em toneladas. Telemetria disponível para quatro frentes.</p></div><span class="unit-tag">TONELADAS</span></div>
+        <article class="panel executive-chart-panel"><div class="chart-legend"><span><i class="legend-dot"></i>Colhedoras</span><span><i class="legend-dot legend-tractor"></i>Trações</span><span class="legend-note">Frotas exibidas separadamente; não somar entre si.</span></div><div id="fleet-front-chart" class="fleet-front-chart"></div><div class="chart-bottom"><span>Registros de produção por frota e frente</span><b id="fleet-records-caption"></b></div></article>
+      </section>
+
+      <section class="section-block" id="transporte">
+        <div class="section-title"><div><div class="section-kicker">LOGÍSTICA</div><h2>Transporte por frota</h2><p>Toneladas movimentadas por categoria da frota de caminhões.</p></div><div class="transport-total"><small>TOTAL INFORMADO</small><b id="truck-total"></b></div></div>
+        <div class="transport-kpis" id="truck-cards"></div>
+        <article class="panel data-panel truck-panel"><div class="panel-heading"><div><div class="section-kicker">COMPOSIÇÃO DA FROTA</div><h3>Participação no transporte informado</h3><p>Distribuição entre próprios, terceiros e floresta.</p></div></div><div id="truck-chart" class="truck-chart"></div><div class="table-footer"><span>Volumes por categoria conforme total geral informado.</span><span>Detalhes por veículo não exibidos neste resumo executivo.</span></div></article>
+      </section>
+
+      <section class="section-block" id="tempos">
+        <div class="section-title"><div><div class="section-kicker">USO E DISPONIBILIDADE</div><h2>Tempos operacionais</h2><p>Horas de motor por frente conforme filtros internos das exportações, e palhada por frota.</p></div></div>
+        <div class="content-grid time-grid">
+          <article class="panel"><div class="panel-heading"><div><div class="section-kicker">TEMPO DE PALHADA</div><h3>Por frente e categoria</h3><p>A unidade não estava indicada na imagem original.</p></div><span class="round-icon">◴</span></div><div class="table-wrap"><table><thead><tr><th>FRENTE</th><th>TERCEIROS</th><th>PRÓPRIOS</th></tr></thead><tbody id="palha-table"></tbody></table></div><div class="table-footer">Fonte: imagem enviada · unidade não identificada</div></article>
+          <article class="panel telem-panel equipment-time-panel">
+            <div class="panel-heading"><div><div class="section-kicker">TELEMETRIA · SOMA POR EQUIPAMENTO</div><h3>Tempos operacionais por frente e equipamento</h3><p>Acumulado dos registros disponíveis nas exportações mensais.</p></div><label class="filter-select"><span>Frente</span><select id="time-front"><option value="todas">Todas as frentes</option><option value="4001">F4001</option><option value="4002">F4002</option><option value="4003">F4003</option></select></label></div>
+            <div id="time-kpis" class="time-summary-kpis"></div>
+            <div class="time-chart-heading"><span>Motor ligado por equipamento</span><small>horas* · barras em escala relativa</small></div><div id="equipment-hours-chart" class="equipment-hours-chart"></div>
+            <div class="elevator-section">
+              <div class="time-chart-heading"><span>Hora elevador por frente e equipamento</span><small>coluna original: Esteira Ligado</small></div>
+              <div id="elevator-hours-list" class="elevator-hours-list"></div>
+            </div>
+            <div class="table-wrap equipment-time-wrap"><table class="equipment-time-table"><thead id="equipment-time-head"></thead><tbody id="equipment-time-body"></tbody></table></div>
+            <div class="telemetry-warning"><b>Conferir filtros</b><span id="telemetry-warning-copy">A atribuição segue o filtro interno da planilha: os arquivos Frente 4001 e Frente 4003 correspondem às frentes opostas. Células vazias não são somadas; valores mensais acima de 744 h por equipamento ficam destacados para validação. A coluna Esteira Ligado está apresentada como hora elevador.</span></div>
+          </article>
+        </div>
+        <div class="missing-grid"><div class="missing-item"><span>◷</span><div><b>Hora elevador</b><small id="elevator-status">Calculada pela coluna Esteira Ligado.</small></div><em id="elevator-badge">INFORMADO</em></div><div class="missing-item"><span>⌖</span><div><b>Tempo de pátio</b><small id="patio-status">Não consta nas fontes fornecidas.</small></div><em id="patio-badge">SEM DADO</em></div></div>
+        <p class="footnote">*Somas dos valores preenchidos nas exportações; existem células vazias e filtros aplicados na origem. A coluna “Esteira Ligado” foi tratada como hora elevador. Tempo de pátio não foi fornecido.</p>
+      </section>
+
+      <section class="section-block" id="fontes">
+        <div class="section-title"><div><div class="section-kicker">TRANSPARÊNCIA DOS DADOS</div><h2>Fontes e conferência</h2><p>Escopo dos indicadores e ressalvas necessárias.</p></div></div>
+        <div class="content-grid sources-grid">
+          <article class="panel source-panel"><div class="panel-heading"><div><div class="section-kicker">FONTES DO RELATÓRIO</div><h3>Origem dos dados</h3></div></div><div class="source-list"><div class="source-row"><span class="file-icon">XLS</span><div><b id="source-name-4001">Frente 4001.xlsx</b><small>Exportação de telemetria · Filtro interno consultado</small></div><span class="source-range" id="source-4001"></span></div><div class="source-row"><span class="file-icon">XLS</span><div><b id="source-name-4002">Frente 4002.xlsx</b><small>Exportação de telemetria · Filtro interno consultado</small></div><span class="source-range" id="source-4002"></span></div><div class="source-row"><span class="file-icon">XLS</span><div><b id="source-name-4003">Frente 4003.xlsx</b><small>Exportação de telemetria · Filtro interno consultado</small></div><span class="source-range" id="source-4003"></span></div><div class="source-row"><span class="file-icon image-icon">IMG</span><div><b>Imagem de tempo de palhada</b><small>Separação entre próprios e terceiros</small></div><span class="source-range">sem unidade</span></div><div class="source-row"><span class="file-icon text-icon">TXT</span><div><b>Dados fornecidos no relatório</b><small>Produção, densidade, equipamentos, transporte e palhada</small></div><span class="source-range" id="source-manual-period">01–31 out</span></div></div></article>
+          <article class="panel audit-panel"><div class="panel-heading"><div><div class="section-kicker">NOTAS DE CONFERÊNCIA</div><h3>O que observar</h3></div><span class="round-icon">✓</span></div><div class="audit-list"><div class="audit-row"><i class="audit-mark good">✓</i><p><b>Produção geral</b><span id="audit-production"></span></p></div><div class="audit-row"><i class="audit-mark warn">!</i><p><b>Frotas de colhedoras e trações</b><span>Os subtotais por frente ficam até 0,05 t abaixo da produção geral informada.</span></p></div><div class="audit-row"><i class="audit-mark good">✓</i><p><b>Transporte por categoria</b><span>As somas individuais conferem com os totais de próprios, terceiros e floresta.</span></p></div><div class="audit-row"><i class="audit-mark neutral">i</i><p><b>Indicadores não disponíveis</b><span>Tempo de pátio não consta nas fontes; a unidade da palhada não está identificada.</span></p></div><div class="audit-row"><i class="audit-mark warn">!</i><p><b>Horas de motor e elevador</b><span id="audit-telemetry"></span></p></div></div></article>
+        </div>
+      </section>
+      <footer class="page-footer"><a class="brand footer-brand" href="#inicio"><span class="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4c-1 8-5 13-12 15 7 1 11 6 12 17 1-11 5-16 12-17C25 17 21 12 20 4Z" fill="currentColor"/></svg></span><span class="brand-name">axiagro<span>OPERAÇÃO</span></span></a><span id="footer-period">Painel executivo · Outubro 2026</span><a href="#inicio">Voltar ao início ↑</a></footer>
+    </main>
+  </div>
+  <dialog id="month-dialog" class="month-dialog">
+    <form method="dialog" class="month-form">
+      <div class="dialog-heading"><div><div class="section-kicker">NOVO RELATÓRIO</div><h2>Adicionar mês</h2><p>Cadastre os dados seguindo o mesmo formato do relatório atual.</p></div><button id="close-month-dialog" class="dialog-close" aria-label="Fechar">×</button></div>
+      <label class="month-input-label" for="new-month">Mês e ano</label><input id="new-month" type="month" required>
+      <label class="month-input-label" for="month-json">Dados do mês em JSON</label>
+      <div class="upload-row"><button type="button" id="load-month-file" class="secondary-button">Abrir arquivo JSON…</button><span>ou cole os dados diretamente na área abaixo</span><input id="month-json-file" type="file" accept=".json,application/json" hidden></div>
+      <textarea id="month-json" spellcheck="false" placeholder="Baixe o modelo JSON, preencha as frentes e frotas e cole o conteúdo aqui." required></textarea>
+      <div class="month-schema-note"><b>O cadastro aceita</b><span>Produção e densidade por frente; colhedoras e trações; totais e equipamentos de caminhões; palhada; horas motor, elevador, pátio e demais tempos por equipamento e frente.</span><small>Use ponto como separador decimal no JSON (ex.: 1234.56). O cadastro fica salvo neste navegador. Use “Baixar este mês” para criar uma cópia de segurança.</small></div>
+      <details class="json-help"><summary>Ver exemplo do formato</summary><pre>{"month":"2026-11","fronts":[{"id":"302","density":64.2,"production":18100.5}],"harvesters":{"302":{"8158":3490.2}},"tractors":{"302":{"8167":3031.5}},"truckTotals":{"Próprios":70551,"Terceiros":77605,"Floresta":13005},"trucks":{"Próprios":{"6681":252.8},"Terceiros":{},"Floresta":{}},"palha":{"Terceiros":{"302":37.6},"Próprios":{"302":48.72}},"telemetry":{"302":{"days":30,"sourceFile":"Frente 302.xlsx","equipment":[{"equipment":"8158","days":28,"motorLigado":250.5,"trabalhando":248.2,"motorDesligado":300,"parada":52,"auxProdutiva":20,"manobra":8,"motorOcioso":4,"esteiraLigado":210,"tempoPatio":null}]}}}</pre></details>
+      <div id="month-form-message" class="month-form-message" role="status"></div>
+      <div class="dialog-actions"><button type="button" id="download-month-template" class="secondary-button">↓ Baixar modelo JSON</button><button type="button" id="save-month-button" class="primary-button">Salvar relatório</button></div>
+    </form>
+  </dialog>
+  <script src="tempos-resumo.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
