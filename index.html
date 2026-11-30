@@ -14,7 +14,7 @@
         <span class="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4c-1 8-5 13-12 15 7 1 11 6 12 17 1-11 5-16 12-17C25 17 21 12 20 4Z" fill="currentColor"/><path d="M7 24c4 0 7 2 9 6M33 24c-4 0-7 2-9 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
         <span class="brand-name">axiagro<span>OPERAÇÃO</span></span>
       </a>
-      <div class="period-label">RELATÓRIO MENSAL</div>
+      <div class="period-label" id="report-type-label">RELATÓRIO MENSAL</div>
       <div class="period-card month-card"><span class="period-icon">◷</span><span class="month-picker-copy"><b id="month-label">Outubro 2026</b><small id="period-date">01 out — 31 out</small><select id="month-select" aria-label="Selecionar mês do relatório"></select></span></div>
       <button id="add-month-button" class="add-month-button">＋ Adicionar outro mês</button>
       <button id="export-month-button" class="export-month-button">↓ Baixar este mês (JSON)</button>
@@ -47,10 +47,10 @@
       </section>
 
       <section class="kpi-grid" aria-label="Indicadores principais">
-        <article class="kpi-card primary-kpi"><div class="kpi-top"><span>Produção total</span><span class="kpi-icon">↗</span></div><div class="kpi-value" id="kpi-production">—</div><div class="kpi-foot"><span class="mini-dot"></span>Soma das 6 frentes informadas</div></article>
+        <article class="kpi-card primary-kpi"><div class="kpi-top"><span id="kpi-production-label">Produção total</span><span class="kpi-icon">↗</span></div><div class="kpi-value" id="kpi-production">—</div><div class="kpi-foot" id="kpi-production-note"><span class="mini-dot"></span>Soma das 6 frentes informadas</div></article>
         <article class="kpi-card"><div class="kpi-top"><span>Horas motor*</span><span class="kpi-icon soft">◴</span></div><div class="kpi-value" id="kpi-motor-hours">—</div><div class="kpi-foot" id="kpi-motor-note">Parcial · 3 frentes nas exportações</div><div class="kpi-accent"></div></article>
-        <article class="kpi-card"><div class="kpi-top"><span>Densidade média</span><span class="kpi-icon soft">◉</span></div><div class="kpi-value" id="kpi-density">—</div><div class="kpi-foot">Média simples entre as frentes · t</div><div class="kpi-accent accent-lime"></div></article>
-        <article class="kpi-card"><div class="kpi-top"><span>Transporte informado</span><span class="kpi-icon soft">▰</span></div><div class="kpi-value" id="kpi-trucks">—</div><div class="kpi-foot">Próprios, terceiros e floresta · t</div><div class="kpi-accent accent-gold"></div></article>
+        <article class="kpi-card"><div class="kpi-top"><span id="kpi-density-label">Densidade média</span><span class="kpi-icon soft">◉</span></div><div class="kpi-value" id="kpi-density">—</div><div class="kpi-foot" id="kpi-density-note">Média simples entre as frentes · t</div><div class="kpi-accent accent-lime"></div></article>
+        <article class="kpi-card"><div class="kpi-top"><span id="kpi-trucks-label">Transporte informado</span><span class="kpi-icon soft">▰</span></div><div class="kpi-value" id="kpi-trucks">—</div><div class="kpi-foot" id="kpi-trucks-note">Próprios, terceiros e floresta · t</div><div class="kpi-accent accent-gold"></div></article>
       </section>
 
       <section class="content-grid overview-grid">
@@ -72,6 +72,11 @@
         <div class="insight-metric"><span>Maior produção</span><b id="insight-production"></b></div>
         <div class="insight-metric"><span>Maior densidade</span><b id="insight-density"></b></div>
         <div class="insight-metric"><span>Maior frota de transporte</span><b id="insight-truck"></b></div>
+      </section>
+
+      <section id="general-overview" class="general-overview" hidden aria-label="Evolução do consolidado">
+        <article class="panel general-context"><div><div class="section-kicker">CONSOLIDADO EXECUTIVO</div><h2>Leitura acumulada da operação</h2><p id="general-context-copy"></p></div><div class="general-context-stats"><span><b id="general-month-count">—</b> meses</span><span><b id="general-front-count">—</b> frentes</span><span><b id="general-equipment-count">—</b> equipamentos com tempos</span></div></article>
+        <article class="panel general-month-panel"><div class="panel-heading"><div><div class="section-kicker">EVOLUÇÃO MENSAL</div><h2>Participação de cada mês</h2><p>Produção, transporte e horas motor acumuladas no relatório geral.</p></div><span class="unit-tag">ACUMULADO</span></div><div id="general-month-list" class="general-month-list"></div></article>
       </section>
 
       <section class="panel data-panel">
@@ -125,15 +130,20 @@
     <form method="dialog" class="month-form">
       <div class="dialog-heading"><div><div class="section-kicker">NOVO RELATÓRIO</div><h2>Adicionar mês</h2><p>Cadastre os dados seguindo o mesmo formato do relatório atual.</p></div><button id="close-month-dialog" class="dialog-close" aria-label="Fechar">×</button></div>
       <label class="month-input-label" for="new-month">Mês e ano</label><input id="new-month" type="month" required>
-      <label class="month-input-label" for="month-json">Dados do mês em JSON</label>
-      <div class="upload-row"><button type="button" id="load-month-file" class="secondary-button">Abrir arquivo JSON…</button><span>ou cole os dados diretamente na área abaixo</span><input id="month-json-file" type="file" accept=".json,application/json" hidden></div>
-      <textarea id="month-json" spellcheck="false" placeholder="Baixe o modelo JSON, preencha as frentes e frotas e cole o conteúdo aqui." required></textarea>
-      <div class="month-schema-note"><b>O cadastro aceita</b><span>Produção e densidade por frente; colhedoras e trações; totais e equipamentos de caminhões; palhada; horas motor, elevador, pátio e demais tempos por equipamento e frente.</span><small>Use ponto como separador decimal no JSON (ex.: 1234.56). O cadastro fica salvo neste navegador. Use “Baixar este mês” para criar uma cópia de segurança.</small></div>
-      <details class="json-help"><summary>Ver exemplo do formato</summary><pre>{"month":"2026-11","fronts":[{"id":"302","density":64.2,"production":18100.5}],"harvesters":{"302":{"8158":3490.2}},"tractors":{"302":{"8167":3031.5}},"truckTotals":{"Próprios":70551,"Terceiros":77605,"Floresta":13005},"trucks":{"Próprios":{"6681":252.8},"Terceiros":{},"Floresta":{}},"palha":{"Terceiros":{"302":37.6},"Próprios":{"302":48.72}},"telemetry":{"302":{"days":30,"sourceFile":"Frente 302.xlsx","equipment":[{"equipment":"8158","days":28,"motorLigado":250.5,"trabalhando":248.2,"motorDesligado":300,"parada":52,"auxProdutiva":20,"manobra":8,"motorOcioso":4,"esteiraLigado":210,"tempoPatio":null}]}}}</pre></details>
+      <label class="month-input-label" for="month-text">1. Cole ou anexe os dados do mês</label>
+      <div class="upload-row"><button type="button" id="load-text-file" class="secondary-button">Abrir Word ou texto…</button><span>Use `.docx` ou `.txt` com o mesmo conteúdo enviado no WhatsApp.</span><input id="month-text-file" type="file" accept=".docx,.txt,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden></div>
+      <textarea id="month-text" spellcheck="false" placeholder="Cole aqui os dados no mesmo formato enviado no WhatsApp: Densidades Geral, Produção Geral, produção por equipamento, caminhões e palhada."></textarea>
+      <label class="month-input-label" for="month-excel-file">2. Anexe as planilhas das frentes</label>
+      <div class="upload-row"><button type="button" id="load-excel-file" class="secondary-button">Adicionar Excel…</button><span>Selecione uma ou mais planilhas (.xlsx, .xls ou .csv). A coluna “Esteira Ligado” será usada como Hora elevador.</span><input id="month-excel-file" type="file" accept=".xlsx,.xls,.csv" multiple hidden></div>
+      <div id="excel-files-list" class="import-files-list" aria-live="polite"></div>
+      <div class="month-schema-note"><b>Como cadastrar</b><span>Cole o texto com produção, densidade, frotas, caminhões e palhada. Depois adicione as planilhas Excel para preencher as horas de motor, hora elevador, pátio e demais tempos por frente e equipamento.</span><small>O relatório fica salvo neste navegador. Você pode enviar as mesmas planilhas que usou no relatório de outubro.</small></div>
+      <details class="json-help"><summary>Avançado: importar backup JSON</summary><div class="upload-row"><button type="button" id="load-month-file" class="secondary-button">Abrir arquivo JSON…</button><input id="month-json-file" type="file" accept=".json,application/json" hidden></div><textarea id="month-json" spellcheck="false" placeholder="Cole aqui apenas um backup JSON exportado pelo painel."></textarea></details>
       <div id="month-form-message" class="month-form-message" role="status"></div>
       <div class="dialog-actions"><button type="button" id="download-month-template" class="secondary-button">↓ Baixar modelo JSON</button><button type="button" id="save-month-button" class="primary-button">Salvar relatório</button></div>
     </form>
   </dialog>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script src="tempos-resumo.js"></script>
   <script src="app.js"></script>
 </body>

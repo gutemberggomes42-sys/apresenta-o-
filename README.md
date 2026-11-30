@@ -6,6 +6,8 @@ Os subtotais de colhedoras e trações são exibidos separadamente. Nas horas de
 
 ## Adicionar outro mês
 
-No menu lateral, selecione Adicionar outro mês. Baixe o modelo JSON, preencha os dados no mesmo formato e importe ou cole o conteúdo. O relatório é salvo no navegador, aparece no seletor mensal e pode ser exportado em JSON para cópia de segurança ou transferência.
+No menu lateral, selecione Adicionar outro mês. Cole os dados no mesmo formato enviado no WhatsApp ou anexe um arquivo Word `.docx`/texto `.txt` com esse conteúdo (densidades, produção, frotas, caminhões e palhada). Em seguida, adicione as planilhas Excel das frentes. O painel lê as colunas de tempos e trata `Esteira Ligado` como `Hora elevador`, somando por frente e equipamento. Arquivos Excel precisam ter a frente no nome, por exemplo `Frente 4001.xlsx`. O JSON permanece disponível apenas como backup avançado. O relatório é salvo no navegador, aparece no seletor mensal e pode ser exportado em JSON para cópia de segurança ou transferência.
+
+O primeiro item do seletor é **Geral consolidado · todos os meses**. Ele soma a produção, equipamentos, caminhões e tempos operacionais de todos os meses cadastrados. A densidade por frente é calculada de forma ponderada pela produção, evitando uma média simples entre meses de volumes diferentes.
 
 Use o botão CSV para baixar um resumo executivo ou Imprimir para salvar/ imprimir a apresentação.

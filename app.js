@@ -31,10 +31,30 @@ for(const report of Object.values(savedReports)){
   }
 }
 if(!savedReports[DEFAULT_MONTH])savedReports[DEFAULT_MONTH]={month:DEFAULT_MONTH,data:defaultData,times:defaultTimes};
+const GENERAL_MONTH='__geral__';
+function addNested(target,source){
+  for(const [front,equipment] of Object.entries(source||{})){target[front]??={};for(const [id,value] of Object.entries(equipment||{}))target[front][id]=(target[front][id]||0)+Number(value||0)}
+}
+function consolidatedReport(reports){
+  const data={fronts:[],harvesters:{},tractors:{},truckTotals:{'Próprios':0,'Terceiros':0,'Floresta':0},trucks:{'Próprios':{},'Terceiros':{},'Floresta':{}},palha:{'Terceiros':{},'Próprios':{}},telemetry:{}};
+  const frontTotals=new Map(),times={};
+  for(const report of Object.values(reports)){
+    const source=report.data||{};
+    for(const front of source.fronts||[]){const id=String(front.id),item=frontTotals.get(id)||{id,densityWeighted:0,production:0,densitySum:0,months:0};item.production+=Number(front.production||0);item.densityWeighted+=Number(front.density||0)*Number(front.production||0);item.densitySum+=Number(front.density||0);item.months++;frontTotals.set(id,item)}
+    addNested(data.harvesters,source.harvesters);addNested(data.tractors,source.tractors);
+    for(const category of Object.keys(data.truckTotals)){data.truckTotals[category]+=Number(source.truckTotals?.[category]||0);for(const [id,value] of Object.entries(source.trucks?.[category]||{}))data.trucks[category][id]=(data.trucks[category][id]||0)+Number(value||0)}
+    for(const owner of Object.keys(data.palha))for(const [front,value] of Object.entries(source.palha?.[owner]||{}))data.palha[owner][front]=(data.palha[owner][front]||0)+Number(value||0);
+    for(const [front,telemetry] of Object.entries(source.telemetry||{})){const item=data.telemetry[front]||{days:0,records:0,motor:0,motorRows:0,working:0,workingRows:0,equipment:0,sourceFile:'Consolidado de todos os meses',range:'Todos os meses'};for(const key of ['days','records','motor','motorRows','working','workingRows','equipment'])item[key]+=Number(telemetry[key]||0);data.telemetry[front]=item}
+    for(const [front,group] of Object.entries(report.times||{})){const output=times[front]||{sourceFile:'Consolidado de todos os meses',days:0,equipmentCount:0,equipment:[]},byEquipment=new Map(output.equipment.map(item=>[item.equipment,item]));output.days+=Number(group.days||0);for(const item of group.equipment||[]){const target=byEquipment.get(item.equipment)||{equipment:item.equipment,rows:0,days:0,values:{},counts:{}};target.rows+=Number(item.rows||0);target.days+=Number(item.days||0);for(const [field,value] of Object.entries(item.values||{}))target.values[field]=(target.values[field]||0)+Number(value||0);for(const [field,value] of Object.entries(item.counts||{}))target.counts[field]=(target.counts[field]||0)+Number(value||0);byEquipment.set(item.equipment,target)}output.equipment=Array.from(byEquipment.values());output.equipmentCount=output.equipment.length;times[front]=output}
+  }
+  data.fronts=Array.from(frontTotals.values()).sort((a,b)=>a.id.localeCompare(b.id,undefined,{numeric:true})).map(item=>({id:item.id,production:item.production,density:item.production?item.densityWeighted/item.production:item.densitySum/item.months}));
+  return {month:GENERAL_MONTH,data,times};
+}
 let currentMonth=localStorage.getItem('axiagro.selectedMonth')||DEFAULT_MONTH;
-if(!savedReports[currentMonth])currentMonth=DEFAULT_MONTH;
-DATA=savedReports[currentMonth].data;
-window.AXIAGRO_TEMPOS=savedReports[currentMonth].times||defaultTimes;
+if(currentMonth!==GENERAL_MONTH&&!savedReports[currentMonth])currentMonth=DEFAULT_MONTH;
+const activeReport=currentMonth===GENERAL_MONTH?consolidatedReport(savedReports):savedReports[currentMonth];
+DATA=activeReport.data;
+window.AXIAGRO_TEMPOS=activeReport.times||defaultTimes;
 function monthDateParts(month){
   const [year,number]=month.split('-').map(Number);
   const names=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
@@ -42,19 +62,28 @@ function monthDateParts(month){
   const lastDay=new Date(Date.UTC(year,number,0)).getUTCDate();
   return {year,number,lastDay,long:names[number-1]+' de '+year,capitalized:names[number-1][0].toUpperCase()+names[number-1].slice(1)+' '+year,range:'01 — '+String(lastDay).padStart(2,'0')+' de '+names[number-1]+' de '+year,shortRange:'01 '+short[number-1]+' — '+String(lastDay).padStart(2,'0')+' '+short[number-1],barCaption:'01 — '+String(lastDay).padStart(2,'0')+' '+short[number-1].toUpperCase()};
 }
-const activeMonthInfo=monthDateParts(currentMonth);
+const activeMonthInfo=currentMonth===GENERAL_MONTH?{long:'consolidado de todos os meses',capitalized:'Geral consolidado',range:'Todos os meses cadastrados',shortRange:'Todos os meses',barCaption:'ACUMULADO DE TODOS OS MESES'}:monthDateParts(currentMonth);
+const isGeneral=currentMonth===GENERAL_MONTH;
+document.body.classList.toggle('general-mode',isGeneral);
 document.title='Axiagro | Operação '+activeMonthInfo.capitalized;
 document.getElementById('month-label').textContent=activeMonthInfo.capitalized;
 document.getElementById('period-date').textContent=activeMonthInfo.shortRange;
 document.getElementById('current-month-breadcrumb').textContent=activeMonthInfo.capitalized;
-document.getElementById('period-title').textContent=activeMonthInfo.long[0].toUpperCase()+activeMonthInfo.long.slice(1)+' em operação';
+document.getElementById('period-title').textContent=isGeneral?'Geral consolidado da operação':activeMonthInfo.long[0].toUpperCase()+activeMonthInfo.long.slice(1)+' em operação';
 document.getElementById('period-range').textContent=activeMonthInfo.range;
 document.getElementById('production-period-caption').textContent=activeMonthInfo.barCaption;
 document.getElementById('footer-period').textContent='Painel executivo · '+activeMonthInfo.capitalized;
+document.getElementById('report-type-label').textContent=isGeneral?'VISÃO CONSOLIDADA':'RELATÓRIO MENSAL';
+document.getElementById('kpi-production-label').textContent=isGeneral?'Produção acumulada':'Produção total';
+document.getElementById('kpi-production-note').innerHTML=isGeneral?'<span class="mini-dot"></span>Acumulado de todos os meses cadastrados':'<span class="mini-dot"></span>Soma das 6 frentes informadas';
+document.getElementById('kpi-density-label').textContent=isGeneral?'Densidade ponderada':'Densidade média';
+document.getElementById('kpi-density-note').textContent=isGeneral?'Ponderada pelo volume produzido · t':'Média simples entre as frentes · t';
+document.getElementById('kpi-trucks-label').textContent=isGeneral?'Transporte acumulado':'Transporte informado';
+document.getElementById('kpi-trucks-note').textContent=isGeneral?'Soma de próprios, terceiros e floresta':'Próprios, terceiros e floresta · t';
 const monthSelect=document.getElementById('month-select');
 function renderMonthOptions(){
   const keys=Object.keys(savedReports).sort();
-  monthSelect.innerHTML=keys.map(month=>'<option value="'+month+'"'+(month===currentMonth?' selected':'')+'>'+monthDateParts(month).capitalized+'</option>').join('');
+  monthSelect.innerHTML='<option value="'+GENERAL_MONTH+'"'+(currentMonth===GENERAL_MONTH?' selected':'')+'>Geral consolidado · todos os meses</option>'+keys.map(month=>'<option value="'+month+'"'+(month===currentMonth?' selected':'')+'>'+monthDateParts(month).capitalized+'</option>').join('');
 }
 renderMonthOptions();
 monthSelect.addEventListener('change',()=>{
@@ -135,13 +164,96 @@ function normalizeMonthlyReport(input,month){
   }
   return {month,data:{fronts,harvesters:input.harvesters,tractors:input.tractors,truckTotals:input.truckTotals,trucks:input.trucks,palha:input.palha,telemetry},times};
 }
+let pendingExcelTelemetry={};
+function cleanLabel(value){return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
+function brNumber(value){
+  if(typeof value==='number')return Number.isFinite(value)?value:null;
+  const text=String(value??'').trim().replace(/\s/g,'').replace(/t$/i,'');
+  if(!text)return null;
+  const normalized=text.includes(',')?text.replace(/\./g,'').replace(',','.'):text;
+  const number=Number(normalized);return Number.isFinite(number)?number:null;
+}
+function reportFromPastedText(text,month){
+  const input={month,fronts:[],harvesters:{},tractors:{},truckTotals:{'Próprios':0,'Terceiros':0,'Floresta':0},trucks:{'Próprios':{},'Terceiros':{},'Floresta':{}},palha:{'Terceiros':{},'Próprios':{}},telemetry:{}};
+  const frontMap=new Map();let section='',front='',category='';
+  const ensureFront=id=>{id=String(id);if(!frontMap.has(id)){const row={id,density:0,production:0};frontMap.set(id,row);input.fronts.push(row)}return frontMap.get(id)};
+  for(const rawLine of text.replace(/\r/g,'').split('\n')){
+    const line=rawLine.trim();if(!line)continue;const label=cleanLabel(line);
+    if(section==='palha'&&(label==='terceiros'||label==='proprios')){category=label==='terceiros'?'Terceiros':'Próprios';continue}
+    const heading=line.length>18||/densidade|producao|producao|caminhoes|palha|colhedora|trac|individual/.test(label);
+    if(heading){
+      const match=line.match(/\(?\s*f?(\d{3,4})\s*\)?/i);front=match?match[1]:front;
+      if(label.includes('producao por equipamento')&&label.includes('colhedora')){section='harvesters';if(front)input.harvesters[front]??={};continue}
+      if(label.includes('producao por equipamento')&&(label.includes('trac')||label.includes('tracao'))){section='tractors';if(front)input.tractors[front]??={};continue}
+      if(label.includes('producao individual')){section='trucks';category=label.includes('terceir')?'Terceiros':label.includes('floresta')?'Floresta':'Próprios';continue}
+      if(label.includes('caminhoes geral')){section='truckTotals';continue}
+      if(label.includes('densidade')){section='density';continue}
+      if(label.includes('producao geral')){section='production';continue}
+      if(label.includes('palha')){section='palha';continue}
+    }
+    const pair=line.match(/^\s*(?:f\s*)?([\d]{3,6}|pr[oó]prios|terceiros|floresta)\s*[-–:]\s*([\d.]+(?:,\d+)?)\s*(?:t|h)?\s*(?:\([^)]*\))?\s*$/i);
+    if(!pair)continue;const id=pair[1],value=brNumber(pair[2]);if(value===null)continue;
+    if(section==='density'){ensureFront(id).density=value}
+    else if(section==='production'){ensureFront(id).production=value}
+    else if(section==='harvesters'&&front){input.harvesters[front]??={};input.harvesters[front][id]=value}
+    else if(section==='tractors'&&front){input.tractors[front]??={};input.tractors[front][id]=value}
+    else if(section==='truckTotals'){const name=cleanLabel(id);input.truckTotals[name.includes('terceir')?'Terceiros':name.includes('floresta')?'Floresta':'Próprios']=value}
+    else if(section==='trucks'){input.trucks[category][id]=value}
+    else if(section==='palha'&&category){ensureFront(id);input.palha[category][id]=value}
+  }
+  if(!input.fronts.length)throw Error('Não localizei as frentes. Cole o texto completo, incluindo “Densidades Geral” e “Produção Geral”.');
+  for(const row of input.fronts){
+    input.harvesters[row.id]??={};input.tractors[row.id]??={};
+    for(const owner of ['Terceiros','Próprios'])input.palha[owner][row.id]??=0;
+  }
+  for(const owner of ['Próprios','Terceiros','Floresta'])if(!input.truckTotals[owner])input.truckTotals[owner]=Object.values(input.trucks[owner]).reduce((sum,value)=>sum+value,0);
+  return input;
+}
+function excelHours(value){
+  if(typeof value==='number')return value>=0&&value<=31?value*24:value;
+  const time=String(value??'').trim().match(/^(\d+):(\d{2})(?::(\d{2}))?$/);if(time)return Number(time[1])+Number(time[2])/60+Number(time[3]||0)/3600;
+  return brNumber(value);
+}
+function frontFromFileName(name){const match=String(name).match(/(?:frente|f)\s*[-_ ]?(\d{3,4})/i)||String(name).match(/\b(302|4001|4002|4003|4007|4009)\b/);return match?match[1]:null}
+async function readExcelFiles(files){
+  if(!window.XLSX)throw Error('Leitor de Excel não carregou. Verifique a conexão com a internet e tente novamente.');
+  const result={};
+  const aliases={
+    'motor ligado':'motorLigado','motor desligado':'motorDesligado','trabalhando':'trabalhando','parada':'parada',
+    'aux produtiva':'auxProdutiva','auxiliar produtiva':'auxProdutiva','manobra':'manobra','motor ocioso':'motorOcioso',
+    'esteira ligado':'horaElevador','hora elevador':'horaElevador','tempo patio':'tempoPatio'
+  };
+  for(const file of files){
+    const front=frontFromFileName(file.name);if(!front)throw Error('Não identifiquei a frente no arquivo '+file.name+'. Use o padrão “Frente 4001.xlsx”.');
+    const workbook=window.XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});let rows=[];
+    for(const sheet of workbook.SheetNames)rows.push(...window.XLSX.utils.sheet_to_json(workbook.Sheets[sheet],{header:1,defval:null,raw:true}));
+    const headerIndex=rows.findIndex(row=>row.some(cell=>cleanLabel(cell).includes('equipamento')||cleanLabel(cell)==='frota'));
+    if(headerIndex<0)throw Error('Não encontrei a coluna Equipamento/Frota em '+file.name+'.');
+    const headers=rows[headerIndex].map(cleanLabel);const equipmentIndex=headers.findIndex(header=>header.includes('equipamento')||header==='frota');
+    const dateIndex=headers.findIndex(header=>header==='data'||header.includes('data '));
+    const fields=Object.entries(aliases).map(([name,key])=>[headers.findIndex(header=>header===name||header.includes(name)),key]).filter(([index])=>index>=0);
+    if(!fields.length)throw Error('Não encontrei as colunas de tempos operacionais em '+file.name+'.');
+    const aggregate=new Map(),days=new Set();
+    for(const row of rows.slice(headerIndex+1)){
+      const equipment=row[equipmentIndex];if(equipment===null||equipment===undefined||String(equipment).trim()==='')continue;
+      const id=String(equipment).trim();const item=aggregate.get(id)||{equipment:id,days:0};let found=false;
+      for(const [index,key] of fields){const value=excelHours(row[index]);if(value!==null){item[key]=(item[key]||0)+value;found=true}}
+      if(found){aggregate.set(id,item);item.days++;if(dateIndex>=0&&row[dateIndex]!=null)days.add(String(row[dateIndex]))}
+    }
+    result[front]={days:days.size||Math.max(...Array.from(aggregate.values()).map(item=>item.days),0),sourceFile:file.name,equipment:Array.from(aggregate.values())};
+  }
+  return result;
+}
+function applyExcelTelemetry(input){return {...input,telemetry:{...(input.telemetry||{}),...pendingExcelTelemetry}}}
 function openMonthDialog(){
   const dialog=document.getElementById('month-dialog');
-  const [year,month]=currentMonth.split('-').map(Number);
+  const referenceMonth=currentMonth===GENERAL_MONTH?Object.keys(savedReports).sort().at(-1):currentMonth;
+  const [year,month]=referenceMonth.split('-').map(Number);
   const next=new Date(Date.UTC(year,month,1));
   const newMonth=next.getUTCFullYear()+'-'+String(next.getUTCMonth()+1).padStart(2,'0');
   document.getElementById('new-month').value=newMonth;
-  document.getElementById('month-json').value='';
+  document.getElementById('month-text').value='';document.getElementById('month-json').value='';pendingExcelTelemetry={};
+  document.getElementById('excel-files-list').textContent='Nenhuma planilha adicionada.';
   document.getElementById('month-form-message').textContent='';
   dialog.showModal();
 }
@@ -169,9 +281,9 @@ function reportToJsonShape(month,report){
     truckTotals:report.data.truckTotals,trucks:report.data.trucks,palha:report.data.palha,telemetry};
 }
 document.getElementById('export-month-button').addEventListener('click',()=>{
-  const report=savedReports[currentMonth];
+  const report=activeReport;
   const blob=new Blob([JSON.stringify(reportToJsonShape(currentMonth,report),null,2)],{type:'application/json'});
-  const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download='axiagro-'+currentMonth+'.json';link.click();URL.revokeObjectURL(link.href);
+  const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download=currentMonth===GENERAL_MONTH?'axiagro-geral-consolidado.json':'axiagro-'+currentMonth+'.json';link.click();URL.revokeObjectURL(link.href);
 });
 document.getElementById('close-month-dialog').addEventListener('click',()=>document.getElementById('month-dialog').close());
 document.getElementById('load-month-file').addEventListener('click',()=>document.getElementById('month-json-file').click());
@@ -179,6 +291,31 @@ document.getElementById('month-json-file').addEventListener('change',async event
   const file=event.target.files[0];if(!file)return;
   document.getElementById('month-json').value=await file.text();
   document.getElementById('month-form-message').textContent='Arquivo carregado. Confira o mês e salve o relatório.';
+});
+document.getElementById('load-text-file').addEventListener('click',()=>document.getElementById('month-text-file').click());
+document.getElementById('month-text-file').addEventListener('change',async event=>{
+  const file=event.target.files[0];if(!file)return;
+  const message=document.getElementById('month-form-message');
+  try{
+    let text='';
+    if(/\.txt$/i.test(file.name))text=await file.text();
+    else if(/\.docx$/i.test(file.name)){
+      if(!window.mammoth)throw Error('Leitor de Word não carregou. Verifique a conexão com a internet e tente novamente.');
+      text=(await window.mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()})).value;
+    }else throw Error('Use um arquivo Word .docx ou texto .txt.');
+    if(!text.trim())throw Error('O arquivo não contém texto para importar.');
+    document.getElementById('month-text').value=text;
+    message.textContent=file.name+' carregado. Revise o texto e adicione as planilhas Excel antes de salvar.';
+  }catch(error){message.textContent='Não foi possível ler o arquivo: '+error.message}
+});
+document.getElementById('load-excel-file').addEventListener('click',()=>document.getElementById('month-excel-file').click());
+document.getElementById('month-excel-file').addEventListener('change',async event=>{
+  const message=document.getElementById('month-form-message');
+  try{pendingExcelTelemetry=await readExcelFiles(Array.from(event.target.files));
+    const names=Object.entries(pendingExcelTelemetry).map(([front,group])=>'F'+front+' · '+group.equipment.length+' equipamentos · '+group.sourceFile);
+    document.getElementById('excel-files-list').innerHTML=names.map(name=>'<span>✓ '+name+'</span>').join('');
+    message.textContent=names.length+' planilha(s) lida(s). As horas serão somadas por equipamento e frente ao salvar.';
+  }catch(error){pendingExcelTelemetry={};document.getElementById('excel-files-list').textContent='Não foi possível ler as planilhas.';message.textContent=error.message}
 });
 document.getElementById('download-month-template').addEventListener('click',()=>{
   const month=document.getElementById('new-month').value;
@@ -191,7 +328,10 @@ document.getElementById('save-month-button').addEventListener('click',()=>{
   const message=document.getElementById('month-form-message');
   if(!month){message.textContent='Escolha o mês e o ano.';return}
   try{
-    const normalized=normalizeMonthlyReport(JSON.parse(document.getElementById('month-json').value),month);
+    const json=document.getElementById('month-json').value.trim();const pasted=document.getElementById('month-text').value.trim();
+    if(!json&&!pasted)throw Error('Cole os dados do mês ou importe um backup JSON antes de salvar.');
+    const input=json?JSON.parse(json):reportFromPastedText(pasted,month);
+    const normalized=normalizeMonthlyReport(applyExcelTelemetry(input),month);
     if(savedReports[month]&&!confirm('Esse mês já existe. Deseja substituir os dados cadastrados?'))return;
     savedReports[month]=normalized;
     localStorage.setItem(REPORTS_KEY,JSON.stringify(savedReports));
@@ -221,6 +361,20 @@ el('insight-density').textContent='F'+topDensity.id+' · '+fmt(topDensity.densit
 el('insight-truck').textContent=topTruck[0]+' · '+pct(topTruck[1],truckTotal);
 el('kpi-density').textContent=fmt(avg)+' t';
 el('kpi-trucks').textContent=fmt(truckTotal)+' t';
+if(isGeneral){
+  const entries=Object.keys(savedReports).sort().map(month=>{
+    const report=savedReports[month],production=(report.data.fronts||[]).reduce((sum,front)=>sum+Number(front.production||0),0),transport=Object.values(report.data.truckTotals||{}).reduce((sum,value)=>sum+Number(value||0),0),motor=Object.values(report.data.telemetry||{}).reduce((sum,item)=>sum+Number(item.motor||0),0);
+    return {month,production,transport,motor};
+  });
+  const maxProduction=Math.max(...entries.map(item=>item.production),1);
+  const equipmentCount=new Set(Object.values(activeReport.times||{}).flatMap(group=>(group.equipment||[]).map(item=>item.equipment))).size;
+  el('general-overview').hidden=false;
+  el('general-context-copy').textContent='O consolidado reúne '+entries.map(item=>monthDateParts(item.month).capitalized).join(', ')+'. Produção e transporte são somados; densidade é ponderada pelo volume de cada frente.';
+  el('general-month-count').textContent=entries.length;
+  el('general-front-count').textContent=DATA.fronts.length;
+  el('general-equipment-count').textContent=equipmentCount;
+  el('general-month-list').innerHTML=entries.map(item=>'<div class="general-month-row"><div class="general-month-title"><b>'+monthDateParts(item.month).capitalized+'</b><span>'+fmt(item.production)+' t</span></div><div class="general-month-track"><i style="width:'+(item.production/maxProduction*100).toFixed(2)+'%"></i></div><div class="general-month-meta"><span>Transporte '+fmt(item.transport)+' t</span><span>Motor '+fmt(item.motor)+' h</span><span>'+pct(item.production,total)+' da produção</span></div></div>').join('');
+}
 el('production-total-caption').textContent=fmt(total)+' t';
 el('density-average').textContent=fmt(avg)+' t';
 el('truck-total').textContent=fmt(truckTotal)+' t';
