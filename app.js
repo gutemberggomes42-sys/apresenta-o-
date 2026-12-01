@@ -20,6 +20,7 @@ function readReports(){
   catch{return {}}
 }
 let savedReports=readReports();
+let reportsNeedCloudMigration=false;
 for(const report of Object.values(savedReports)){
   for(const group of Object.values(report.times||{})){
     for(const item of group.equipment||[]){
@@ -31,10 +32,15 @@ for(const report of Object.values(savedReports)){
         item.counts['Hora Elevador']=item.counts['Esteira Ligado'];
         delete item.counts['Esteira Ligado'];
       }
+      const originalId=String(item.equipment??'');const normalizedId=equipmentId(item.equipment);
+      if(normalizedId&&normalizedId!==originalId){item.equipment=normalizedId;reportsNeedCloudMigration=true}
     }
+    group.equipment=(group.equipment||[]).filter(item=>equipmentId(item.equipment));
+    group.equipmentCount=group.equipment.length;
   }
 }
 if(!savedReports[DEFAULT_MONTH])savedReports[DEFAULT_MONTH]={month:DEFAULT_MONTH,data:defaultData,times:defaultTimes};
+if(reportsNeedCloudMigration)saveReportsLocally();
 const CLOUD_DOCUMENT=cloudDb?cloudDb.collection('axiagroDashboard').doc('monthlyReports'):null;
 function setCloudStatus(message,state='ok'){
   const status=document.getElementById('cloud-status');if(!status)return;
@@ -59,6 +65,7 @@ async function loadReportsFromCloud(){
     if(!snapshot.exists||!snapshot.data().reports){await saveReportsToCloud();return}
     const remote=snapshot.data().reports;
     if(!remote||typeof remote!=='object'||Array.isArray(remote))throw Error('Dados remotos em formato inválido.');
+    if(reportsNeedCloudMigration){await saveReportsToCloud();return}
     if(JSON.stringify(remote)!==JSON.stringify(savedReports)){localStorage.setItem(REPORTS_KEY,JSON.stringify(remote));location.reload();return}
     setCloudStatus('Dados sincronizados','ok');
   }catch(error){console.error('Erro ao carregar Firebase',error);setCloudStatus('Sem conexão com o banco · cópia local','warn')}
@@ -248,6 +255,16 @@ function excelHours(value){
   const time=String(value??'').trim().match(/^(\d+):(\d{2})(?::(\d{2}))?$/);if(time)return Number(time[1])+Number(time[2])/60+Number(time[3]||0)/3600;
   return brNumber(value);
 }
+function equipmentId(value){
+  // Alguns arquivos Axiagro aplicam formato de data na coluna Equipamento.
+  // Preserve o código numérico, mesmo quando o Excel/SheetJS o devolve como Date.
+  if(value instanceof Date){
+    const serial=Math.round((Date.UTC(value.getUTCFullYear(),value.getUTCMonth(),value.getUTCDate())-Date.UTC(1899,11,30))/86400000);
+    return String(serial);
+  }
+  const text=String(value??'').trim();
+  return /^\d{3,7}$/.test(text)?text:'';
+}
 function frontFromFileName(name){const match=String(name).match(/(?:frente|f)\s*[-_ ]?(\d{3,4})/i)||String(name).match(/\b(302|4001|4002|4003|4007|4009)\b/);return match?match[1]:null}
 async function readExcelFiles(files){
   if(!window.XLSX)throw Error('Leitor de Excel não carregou. Verifique a conexão com a internet e tente novamente.');
@@ -259,7 +276,8 @@ async function readExcelFiles(files){
   };
   for(const file of files){
     const front=frontFromFileName(file.name);if(!front)throw Error('Não identifiquei a frente no arquivo '+file.name+'. Use o padrão “Frente 4001.xlsx”.');
-    const workbook=window.XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});let rows=[];
+    // cellDates:false evita que IDs como 6721 e 60007 sejam convertidos em datas.
+    const workbook=window.XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:false,raw:true});let rows=[];
     for(const sheet of workbook.SheetNames)rows.push(...window.XLSX.utils.sheet_to_json(workbook.Sheets[sheet],{header:1,defval:null,raw:true}));
     const headerIndex=rows.findIndex(row=>row.some(cell=>cleanLabel(cell).includes('equipamento')||cleanLabel(cell)==='frota'));
     if(headerIndex<0)throw Error('Não encontrei a coluna Equipamento/Frota em '+file.name+'.');
@@ -269,8 +287,8 @@ async function readExcelFiles(files){
     if(!fields.length)throw Error('Não encontrei as colunas de tempos operacionais em '+file.name+'.');
     const aggregate=new Map(),days=new Set();
     for(const row of rows.slice(headerIndex+1)){
-      const equipment=row[equipmentIndex];if(equipment===null||equipment===undefined||String(equipment).trim()==='')continue;
-      const id=String(equipment).trim();const item=aggregate.get(id)||{equipment:id,days:0};let found=false;
+      const id=equipmentId(row[equipmentIndex]);if(!id)continue;
+      const item=aggregate.get(id)||{equipment:id,days:0};let found=false;
       for(const [index,key] of fields){const value=excelHours(row[index]);if(value!==null){item[key]=(item[key]||0)+value;found=true}}
       if(found){aggregate.set(id,item);item.days++;if(dateIndex>=0&&row[dateIndex]!=null)days.add(String(row[dateIndex]))}
     }
