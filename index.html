@@ -17,6 +17,8 @@
       <div class="period-label" id="report-type-label">RELATÓRIO MENSAL</div>
       <div class="period-card month-card"><span class="period-icon">◷</span><span class="month-picker-copy"><b id="month-label">Outubro 2026</b><small id="period-date">01 out — 31 out</small><select id="month-select" aria-label="Selecionar mês do relatório"></select></span></div>
       <button id="add-month-button" class="add-month-button">＋ Adicionar outro mês</button>
+      <button id="edit-month-button" class="add-month-button">✎ Editar este mês</button>
+      <button id="delete-month-button" class="export-month-button">× Excluir este mês</button>
       <button id="export-month-button" class="export-month-button">↓ Baixar este mês (JSON)</button>
       <div class="nav-label">PAINEL</div>
       <nav class="navigation">
@@ -38,7 +40,7 @@
       <header class="topbar">
         <button class="menu-toggle" id="menu-toggle" aria-label="Abrir navegação">☰</button>
         <div class="breadcrumb">Operações <span>/</span> Relatórios mensais <span>/</span> <b id="current-month-breadcrumb">Outubro 2026</b></div>
-        <div class="topbar-actions"><span class="status-pill"><i></i>Relatório consolidado</span><button id="presentation-button" class="presentation-button" title="Entrar em modo de apresentação">⛶ <span>Apresentar</span></button><button id="download-csv" class="download-button" title="Baixar resumo executivo em CSV">↓ <span>CSV</span></button><button id="print-button" class="icon-button" title="Imprimir ou salvar em PDF" aria-label="Imprimir relatório">⤓</button></div>
+        <div class="topbar-actions"><span class="status-pill" id="cloud-status"><i></i>Sincronizando dados</span><button id="presentation-button" class="presentation-button" title="Entrar em modo de apresentação">⛶ <span>Apresentar</span></button><button id="download-csv" class="download-button" title="Baixar resumo executivo em CSV">↓ <span>CSV</span></button><button id="print-button" class="icon-button" title="Imprimir ou salvar em PDF" aria-label="Imprimir relatório">⤓</button></div>
       </header>
 
       <section class="page-intro">
@@ -144,6 +146,9 @@
   </dialog>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
   <script src="tempos-resumo.js"></script>
   <script src="app.js"></script>
 </body>

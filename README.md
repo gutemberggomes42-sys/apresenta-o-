@@ -10,4 +10,21 @@ No menu lateral, selecione Adicionar outro mês. Cole os dados no mesmo formato 
 
 O primeiro item do seletor é **Geral consolidado · todos os meses**. Ele soma a produção, equipamentos, caminhões e tempos operacionais de todos os meses cadastrados. A densidade por frente é calculada de forma ponderada pela produção, evitando uma média simples entre meses de volumes diferentes.
 
+## Sincronização e manutenção
+
+Os relatórios são sincronizados no Firestore do projeto Firebase configurado no painel. Use **Editar este mês** para corrigir um relatório individual e **Excluir este mês** para remover um mês adicional; as duas ações atualizam o banco compartilhado.
+
+Antes de publicar, no console Firebase crie o **Cloud Firestore** e habilite o provedor **Authentication → Sign-in method → Anonymous**. Use regras que não deixem o banco público, por exemplo:
+
+```text
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /axiagroDashboard/monthlyReports {
+      allow read, write: if request.auth != null;
+    }
+  }
+}
+```
+
 Use o botão CSV para baixar um resumo executivo ou Imprimir para salvar/ imprimir a apresentação.

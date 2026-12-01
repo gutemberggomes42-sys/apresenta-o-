@@ -11,6 +11,10 @@ const REPORTS_KEY='axiagro.monthlyReports.v1';
 const DEFAULT_MONTH='2026-10';
 const defaultData=DATA;
 const defaultTimes=window.AXIAGRO_TEMPOS;
+const FIREBASE_CONFIG={apiKey:'AIzaSyDMNb_FcVJ3-OSqna_G-pSo52cPeeiTlgc',authDomain:'apresentacao-8e0f6.firebaseapp.com',projectId:'apresentacao-8e0f6',storageBucket:'apresentacao-8e0f6.firebasestorage.app',messagingSenderId:'24554837173',appId:'1:24554837173:web:bb1c9c987bdcc59b6a9afc',measurementId:'G-NRKTHY3QCV'};
+let cloudDb=null;
+let cloudAuth=null;
+try{if(window.firebase){firebase.initializeApp(FIREBASE_CONFIG);cloudDb=firebase.firestore();cloudAuth=firebase.auth()}}catch(error){console.warn('Firebase indisponível',error)}
 function readReports(){
   try{return JSON.parse(localStorage.getItem(REPORTS_KEY)||'{}')||{}}
   catch{return {}}
@@ -31,6 +35,33 @@ for(const report of Object.values(savedReports)){
   }
 }
 if(!savedReports[DEFAULT_MONTH])savedReports[DEFAULT_MONTH]={month:DEFAULT_MONTH,data:defaultData,times:defaultTimes};
+const CLOUD_DOCUMENT=cloudDb?cloudDb.collection('axiagroDashboard').doc('monthlyReports'):null;
+function setCloudStatus(message,state='ok'){
+  const status=document.getElementById('cloud-status');if(!status)return;
+  status.textContent=message;status.dataset.state=state;
+}
+function saveReportsLocally(){localStorage.setItem(REPORTS_KEY,JSON.stringify(savedReports))}
+async function ensureCloudLogin(){
+  if(!cloudAuth)return;
+  if(cloudAuth.currentUser)return;
+  await cloudAuth.signInAnonymously();
+}
+async function saveReportsToCloud(){
+  saveReportsLocally();
+  if(!CLOUD_DOCUMENT){setCloudStatus('Dados salvos somente neste computador','warn');return false}
+  try{setCloudStatus('Conectando ao banco…','sync');await ensureCloudLogin();setCloudStatus('Salvando no banco…','sync');await CLOUD_DOCUMENT.set({reports:savedReports,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});setCloudStatus('Dados sincronizados','ok');return true}
+  catch(error){console.error('Erro ao salvar Firebase',error);setCloudStatus('Falha ao sincronizar · cópia local preservada','warn');return false}
+}
+async function loadReportsFromCloud(){
+  if(!CLOUD_DOCUMENT){setCloudStatus('Banco não disponível · cópia local','warn');return}
+  try{
+    setCloudStatus('Conectando ao banco…','sync');await ensureCloudLogin();setCloudStatus('Sincronizando dados…','sync');const snapshot=await CLOUD_DOCUMENT.get();
+    if(!snapshot.exists||!snapshot.data().reports){await saveReportsToCloud();return}
+    const remote=snapshot.data().reports;
+    if(JSON.stringify(remote)!==JSON.stringify(savedReports)){localStorage.setItem(REPORTS_KEY,JSON.stringify(remote));location.reload();return}
+    setCloudStatus('Dados sincronizados','ok');
+  }catch(error){console.error('Erro ao carregar Firebase',error);setCloudStatus('Sem conexão com o banco · cópia local','warn')}
+}
 const GENERAL_MONTH='__geral__';
 function addNested(target,source){
   for(const [front,equipment] of Object.entries(source||{})){target[front]??={};for(const [id,value] of Object.entries(equipment||{}))target[front][id]=(target[front][id]||0)+Number(value||0)}
@@ -210,7 +241,9 @@ function reportFromPastedText(text,month){
   return input;
 }
 function excelHours(value){
-  if(typeof value==='number')return value>=0&&value<=31?value*24:value;
+  // Nas exportações Axiagro os campos de operação já são horas decimais
+  // (por exemplo, 10,95 significa 10,95 h), e não frações de dia do Excel.
+  if(typeof value==='number')return Number.isFinite(value)?value:null;
   const time=String(value??'').trim().match(/^(\d+):(\d{2})(?::(\d{2}))?$/);if(time)return Number(time[1])+Number(time[2])/60+Number(time[3]||0)/3600;
   return brNumber(value);
 }
@@ -245,19 +278,30 @@ async function readExcelFiles(files){
   return result;
 }
 function applyExcelTelemetry(input){return {...input,telemetry:{...(input.telemetry||{}),...pendingExcelTelemetry}}}
-function openMonthDialog(){
+let editingMonth=null;
+function openMonthDialog(monthToEdit=null){
   const dialog=document.getElementById('month-dialog');
-  const referenceMonth=currentMonth===GENERAL_MONTH?Object.keys(savedReports).sort().at(-1):currentMonth;
+  editingMonth=monthToEdit;
+  const referenceMonth=monthToEdit||(currentMonth===GENERAL_MONTH?Object.keys(savedReports).sort().at(-1):currentMonth);
   const [year,month]=referenceMonth.split('-').map(Number);
   const next=new Date(Date.UTC(year,month,1));
-  const newMonth=next.getUTCFullYear()+'-'+String(next.getUTCMonth()+1).padStart(2,'0');
-  document.getElementById('new-month').value=newMonth;
-  document.getElementById('month-text').value='';document.getElementById('month-json').value='';pendingExcelTelemetry={};
+  const newMonth=monthToEdit||next.getUTCFullYear()+'-'+String(next.getUTCMonth()+1).padStart(2,'0');
+  document.getElementById('new-month').value=newMonth;document.getElementById('new-month').disabled=Boolean(monthToEdit);
+  document.getElementById('month-text').value='';document.getElementById('month-json').value=monthToEdit?JSON.stringify(reportToJsonShape(monthToEdit,savedReports[monthToEdit]),null,2):'';pendingExcelTelemetry={};
   document.getElementById('excel-files-list').textContent='Nenhuma planilha adicionada.';
-  document.getElementById('month-form-message').textContent='';
+  document.querySelector('.month-dialog h2').textContent=monthToEdit?'Editar '+monthDateParts(monthToEdit).capitalized:'Adicionar mês';
+  document.querySelector('.json-help').open=Boolean(monthToEdit);
+  document.getElementById('month-form-message').textContent=monthToEdit?'Edite o backup carregado, cole novos dados ou substitua as planilhas Excel e salve.':'';
   dialog.showModal();
 }
 document.getElementById('add-month-button').addEventListener('click',openMonthDialog);
+document.getElementById('edit-month-button').addEventListener('click',()=>{if(currentMonth===GENERAL_MONTH){alert('Selecione um mês individual para editar.');return}openMonthDialog(currentMonth)});
+document.getElementById('delete-month-button').addEventListener('click',async()=>{
+  if(currentMonth===GENERAL_MONTH){alert('Selecione um mês individual para excluir.');return}
+  if(currentMonth===DEFAULT_MONTH){alert('O mês base de outubro não pode ser excluído. Você pode editá-lo.');return}
+  if(!confirm('Excluir '+monthDateParts(currentMonth).capitalized+' do painel e do banco compartilhado?'))return;
+  delete savedReports[currentMonth];await saveReportsToCloud();localStorage.setItem('axiagro.selectedMonth',GENERAL_MONTH);location.reload();
+});
 function reportToJsonShape(month,report){
   const reverseFields={
     'Motor Ligado':'motorLigado','Motor Desligado':'motorDesligado','Trabalhando':'trabalhando',
@@ -323,18 +367,18 @@ document.getElementById('download-month-template').addEventListener('click',()=>
   const blob=new Blob([JSON.stringify(blankMonthTemplate(month),null,2)],{type:'application/json'});
   const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download='modelo-axiagro-'+month+'.json';link.click();URL.revokeObjectURL(link.href);
 });
-document.getElementById('save-month-button').addEventListener('click',()=>{
+document.getElementById('save-month-button').addEventListener('click',async()=>{
   const month=document.getElementById('new-month').value;
   const message=document.getElementById('month-form-message');
   if(!month){message.textContent='Escolha o mês e o ano.';return}
   try{
     const json=document.getElementById('month-json').value.trim();const pasted=document.getElementById('month-text').value.trim();
     if(!json&&!pasted)throw Error('Cole os dados do mês ou importe um backup JSON antes de salvar.');
-    const input=json?JSON.parse(json):reportFromPastedText(pasted,month);
+    const input=pasted?reportFromPastedText(pasted,month):JSON.parse(json);
     const normalized=normalizeMonthlyReport(applyExcelTelemetry(input),month);
-    if(savedReports[month]&&!confirm('Esse mês já existe. Deseja substituir os dados cadastrados?'))return;
+    if(savedReports[month]&&month!==editingMonth&&!confirm('Esse mês já existe. Deseja substituir os dados cadastrados?'))return;
     savedReports[month]=normalized;
-    localStorage.setItem(REPORTS_KEY,JSON.stringify(savedReports));
+    await saveReportsToCloud();
     localStorage.setItem('axiagro.selectedMonth',month);
     location.reload();
   }catch(error){message.textContent='Não foi possível salvar: '+error.message}
@@ -472,6 +516,7 @@ el('palha-table').innerHTML=DATA.fronts.map(f=>'<tr><td><span class="mini-front"
 el('download-csv').addEventListener('click',()=>{const rows=[['Grupo','Frente / Frota','Indicador','Valor','Unidade']];for(const f of DATA.fronts)rows.push(['Frente','F'+f.id,'Densidade',f.density,'t'],['Frente','F'+f.id,'Produção geral',f.production,'t']);for(const f of fleetRows)rows.push(['Frota de equipamentos','F'+f.id,'Colhedoras',f.harvesters,'t'],['Frota de equipamentos','F'+f.id,'Trações',f.tractors,'t']);for(const [cat,value]of Object.entries(DATA.truckTotals))rows.push(['Frota de caminhões',cat,'Produção',value,'t']);for(const [front,t]of Object.entries(DATA.telemetry))rows.push(['Tempos operacionais','F'+front,'Motor ligado',t.motor,'h*'],['Tempos operacionais','F'+front,'Trabalhando',t.working,'h*']);for(const [front,group]of Object.entries(equipmentTimes))for(const item of group.equipment)for(const [field,label]of timeFields)rows.push(['Tempo por equipamento','F'+front+' · '+item.equipment,label,Object.hasOwn(item.values,field)?item.values[field]:'', 'h*']);const csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(';')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='axiagro-resumo-executivo-'+currentMonth+'.csv';a.click();URL.revokeObjectURL(a.href)});
 el('print-button').addEventListener('click',()=>window.print());
 el('presentation-button').addEventListener('click',async()=>{if(!document.fullscreenElement){await document.documentElement.requestFullscreen?.();document.body.classList.add('presentation-mode')}else{await document.exitFullscreen?.();document.body.classList.remove('presentation-mode')}});document.addEventListener('fullscreenchange',()=>{document.body.classList.toggle('presentation-mode',Boolean(document.fullscreenElement));el('presentation-button').querySelector('span').textContent=document.fullscreenElement?'Sair da apresentação':'Apresentar'});
+loadReportsFromCloud();
 el('menu-toggle').addEventListener('click',()=>el('sidebar').classList.toggle('sidebar-open'));
 document.querySelectorAll('.nav-link').forEach(a=>a.addEventListener('click',()=>{document.querySelectorAll('.nav-link').forEach(x=>x.classList.remove('active'));a.classList.add('active');el('sidebar').classList.remove('sidebar-open')}));
 if('IntersectionObserver'in window){const obs=new IntersectionObserver(entries=>{const visible=entries.filter(x=>x.isIntersecting).sort((a,b)=>b.intersectionRatio-a.intersectionRatio)[0];if(visible)document.querySelectorAll('.nav-link').forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+visible.target.id))},{rootMargin:'-18% 0px -68% 0px',threshold:[0,.2,.5]});document.querySelectorAll('main > section[id], main[id]').forEach(section=>obs.observe(section))}
