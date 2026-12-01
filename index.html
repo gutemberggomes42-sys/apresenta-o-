@@ -16,10 +16,10 @@
       </a>
       <div class="period-label" id="report-type-label">RELATÓRIO MENSAL</div>
       <div class="period-card month-card"><span class="period-icon">◷</span><span class="month-picker-copy"><b id="month-label">Outubro 2026</b><small id="period-date">01 out — 31 out</small><select id="month-select" aria-label="Selecionar mês do relatório"></select></span></div>
-      <button id="add-month-button" class="add-month-button">＋ Adicionar outro mês</button>
-      <button id="edit-month-button" class="add-month-button">✎ Editar este mês</button>
-      <button id="delete-month-button" class="export-month-button">× Excluir este mês</button>
-      <button id="export-month-button" class="export-month-button">↓ Baixar este mês (JSON)</button>
+      <button type="button" id="add-month-button" class="add-month-button">＋ Adicionar outro mês</button>
+      <button type="button" id="edit-month-button" class="add-month-button">✎ Editar este mês</button>
+      <button type="button" id="delete-month-button" class="export-month-button">× Excluir este mês</button>
+      <button type="button" id="export-month-button" class="export-month-button">↓ Baixar este mês (JSON)</button>
       <div class="nav-label">PAINEL</div>
       <nav class="navigation">
         <a class="nav-link active" href="#inicio"><span>◫</span>Visão geral</a>
@@ -130,7 +130,7 @@
   </div>
   <dialog id="month-dialog" class="month-dialog">
     <form method="dialog" class="month-form">
-      <div class="dialog-heading"><div><div class="section-kicker">NOVO RELATÓRIO</div><h2>Adicionar mês</h2><p>Cadastre os dados seguindo o mesmo formato do relatório atual.</p></div><button id="close-month-dialog" class="dialog-close" aria-label="Fechar">×</button></div>
+      <div class="dialog-heading"><div><div class="section-kicker">NOVO RELATÓRIO</div><h2>Adicionar mês</h2><p>Cadastre os dados seguindo o mesmo formato do relatório atual.</p></div><button type="button" id="close-month-dialog" class="dialog-close" aria-label="Fechar">×</button></div>
       <label class="month-input-label" for="new-month">Mês e ano</label><input id="new-month" type="month" required>
       <label class="month-input-label" for="month-text">1. Cole ou anexe os dados do mês</label>
       <div class="upload-row"><button type="button" id="load-text-file" class="secondary-button">Abrir Word ou texto…</button><span>Use `.docx` ou `.txt` com o mesmo conteúdo enviado no WhatsApp.</span><input id="month-text-file" type="file" accept=".docx,.txt,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden></div>
