@@ -14,6 +14,7 @@ const defaultTimes=window.AXIAGRO_TEMPOS;
 const FIREBASE_CONFIG={apiKey:'AIzaSyDMNb_FcVJ3-OSqna_G-pSo52cPeeiTlgc',authDomain:'apresentacao-8e0f6.firebaseapp.com',projectId:'apresentacao-8e0f6',storageBucket:'apresentacao-8e0f6.firebasestorage.app',messagingSenderId:'24554837173',appId:'1:24554837173:web:bb1c9c987bdcc59b6a9afc',measurementId:'G-NRKTHY3QCV'};
 let cloudDb=null;
 let cloudAuth=null;
+let unsubscribeCloud=null;
 try{if(window.firebase){firebase.initializeApp(FIREBASE_CONFIG);cloudDb=firebase.firestore();cloudAuth=firebase.auth()}}catch(error){console.warn('Firebase indisponível',error)}
 function readReports(){
   try{return JSON.parse(localStorage.getItem(REPORTS_KEY)||'{}')||{}}
@@ -68,7 +69,22 @@ async function loadReportsFromCloud(){
     if(reportsNeedCloudMigration){await saveReportsToCloud();return}
     if(JSON.stringify(remote)!==JSON.stringify(savedReports)){localStorage.setItem(REPORTS_KEY,JSON.stringify(remote));location.reload();return}
     setCloudStatus('Dados sincronizados','ok');
-  }catch(error){console.error('Erro ao carregar Firebase',error);setCloudStatus('Sem conexão com o banco · cópia local','warn')}
+  }catch(error){console.error('Erro ao carregar Firebase',error);setCloudStatus(error?.code==='permission-denied'?'Firestore bloqueado · revise as regras':'Sem conexão com o banco · cópia local','warn')}
+}
+function subscribeToCloud(){
+  if(!CLOUD_DOCUMENT||unsubscribeCloud)return;
+  unsubscribeCloud=CLOUD_DOCUMENT.onSnapshot(snapshot=>{
+    if(!snapshot.exists||!snapshot.data()?.reports)return;
+    const remote=snapshot.data().reports;
+    if(!remote||typeof remote!=='object'||Array.isArray(remote))return;
+    if(JSON.stringify(remote)===JSON.stringify(savedReports))return;
+    localStorage.setItem(REPORTS_KEY,JSON.stringify(remote));
+    setCloudStatus('Dados atualizados por outro computador','ok');
+    setTimeout(()=>location.reload(),700);
+  },error=>{
+    console.error('Erro de sincronização em tempo real',error);
+    setCloudStatus(error?.code==='permission-denied'?'Firestore bloqueado · revise as regras':'Sincronização em tempo real indisponível','warn');
+  });
 }
 const GENERAL_MONTH='__geral__';
 function addNested(target,source){
@@ -418,6 +434,16 @@ const fmt=n=>new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFract
 const fmt0=n=>new Intl.NumberFormat('pt-BR',{maximumFractionDigits:0}).format(n);
 const pct=(n,d)=>d?(n/d*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%':'0%';
 const el=id=>document.getElementById(id);
+const rankedFronts=[...DATA.fronts].sort((a,b)=>b.production-a.production).slice(0,3);
+const telemetryEquipment=Object.values(window.AXIAGRO_TEMPOS||{}).reduce((count,group)=>count+(group.equipment||[]).length,0);
+el('director-title').textContent=isGeneral?'Panorama consolidado para decisão':'Visão executiva da operação';
+el('director-copy').textContent=isGeneral?'Leitura acumulada de todos os meses cadastrados, com produção, logística e uso de frota integrados.':'Acompanhamento integrado de volume, densidade, logística e disponibilidade operacional.';
+el('director-period-tag').textContent=isGeneral?'Acumulado de meses':'Relatório mensal';
+el('director-front-tag').textContent=DATA.fronts.length+' frentes monitoradas';
+el('director-data-tag').textContent=telemetryEquipment+' equipamentos com telemetria';
+el('director-highlight').textContent='F'+topProduction.id+' · '+fmt(topProduction.production)+' t';
+el('director-highlight-copy').textContent='Liderança em produção · '+pct(topProduction.production,total)+' do volume '+(isGeneral?'acumulado':'do mês')+'.';
+el('director-ranking').innerHTML=rankedFronts.map((front,index)=>'<div class="director-rank-row"><span class="director-rank-position">0'+(index+1)+'</span><div><b>F'+front.id+'</b><span><i style="width:'+(front.production/Math.max(...rankedFronts.map(item=>item.production))*100).toFixed(1)+'%"></i></span></div><strong>'+pct(front.production,total)+'</strong></div>').join('');
 el('kpi-production').textContent=fmt(total)+' t';
 const motorValueRows=Object.values(DATA.telemetry).reduce((sum,t)=>sum+(t.motorRows||0),0);
 el('kpi-motor-hours').textContent=motorValueRows?fmt(motorTotal)+' h':'—';
@@ -539,7 +565,7 @@ el('palha-table').innerHTML=DATA.fronts.map(f=>'<tr><td><span class="mini-front"
 el('download-csv').addEventListener('click',()=>{const rows=[['Grupo','Frente / Frota','Indicador','Valor','Unidade']];for(const f of DATA.fronts)rows.push(['Frente','F'+f.id,'Densidade',f.density,'t'],['Frente','F'+f.id,'Produção geral',f.production,'t']);for(const f of fleetRows)rows.push(['Frota de equipamentos','F'+f.id,'Colhedoras',f.harvesters,'t'],['Frota de equipamentos','F'+f.id,'Trações',f.tractors,'t']);for(const [cat,value]of Object.entries(DATA.truckTotals))rows.push(['Frota de caminhões',cat,'Produção',value,'t']);for(const [front,t]of Object.entries(DATA.telemetry))rows.push(['Tempos operacionais','F'+front,'Motor ligado',t.motor,'h*'],['Tempos operacionais','F'+front,'Trabalhando',t.working,'h*']);for(const [front,group]of Object.entries(equipmentTimes))for(const item of group.equipment)for(const [field,label]of timeFields)rows.push(['Tempo por equipamento','F'+front+' · '+item.equipment,label,Object.hasOwn(item.values,field)?item.values[field]:'', 'h*']);const csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(';')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='axiagro-resumo-executivo-'+currentMonth+'.csv';a.click();URL.revokeObjectURL(a.href)});
 el('print-button').addEventListener('click',()=>window.print());
 el('presentation-button').addEventListener('click',async()=>{if(!document.fullscreenElement){await document.documentElement.requestFullscreen?.();document.body.classList.add('presentation-mode')}else{await document.exitFullscreen?.();document.body.classList.remove('presentation-mode')}});document.addEventListener('fullscreenchange',()=>{document.body.classList.toggle('presentation-mode',Boolean(document.fullscreenElement));el('presentation-button').querySelector('span').textContent=document.fullscreenElement?'Sair da apresentação':'Apresentar'});
-loadReportsFromCloud();
+loadReportsFromCloud().finally(subscribeToCloud);
 el('menu-toggle').addEventListener('click',()=>el('sidebar').classList.toggle('sidebar-open'));
 document.querySelectorAll('.nav-link').forEach(a=>a.addEventListener('click',()=>{document.querySelectorAll('.nav-link').forEach(x=>x.classList.remove('active'));a.classList.add('active');el('sidebar').classList.remove('sidebar-open')}));
 if('IntersectionObserver'in window){const obs=new IntersectionObserver(entries=>{const visible=entries.filter(x=>x.isIntersecting).sort((a,b)=>b.intersectionRatio-a.intersectionRatio)[0];if(visible)document.querySelectorAll('.nav-link').forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+visible.target.id))},{rootMargin:'-18% 0px -68% 0px',threshold:[0,.2,.5]});document.querySelectorAll('main > section[id], main[id]').forEach(section=>obs.observe(section))}

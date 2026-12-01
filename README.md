@@ -27,4 +27,6 @@ service cloud.firestore {
 }
 ```
 
+As regras devem ser publicadas no menu **Firestore Database → Rules → Publish**. A sincronização usa exatamente o documento `axiagroDashboard/monthlyReports`; se o indicador do painel mostrar `Firestore bloqueado · revise as regras`, a regra ativa ainda não está permitindo esse caminho.
+
 Use o botão CSV para baixar um resumo executivo ou Imprimir para salvar/ imprimir a apresentação.
