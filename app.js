@@ -15,39 +15,108 @@ const FIREBASE_CONFIG={apiKey:'AIzaSyDMNb_FcVJ3-OSqna_G-pSo52cPeeiTlgc',authDoma
 let cloudDb=null;
 let cloudAuth=null;
 let unsubscribeCloud=null;
+let isSavingToCloud=false;
+let isReloadingFromCloud=false;
+const CLOUD_RELOAD_SIG_KEY='axiagro.lastCloudReloadSig';
 try{if(window.firebase){firebase.initializeApp(FIREBASE_CONFIG);cloudDb=firebase.firestore();cloudAuth=firebase.auth()}}catch(error){console.warn('Firebase indisponível',error)}
 function readReports(){
   try{return JSON.parse(localStorage.getItem(REPORTS_KEY)||'{}')||{}}
   catch{return {}}
 }
-let savedReports=readReports();
-let reportsNeedCloudMigration=false;
-for(const report of Object.values(savedReports)){
-  for(const group of Object.values(report.times||{})){
-    for(const item of group.equipment||[]){
-      if(item.values&&Object.hasOwn(item.values,'Esteira Ligado')){
-        item.values['Hora Elevador']=item.values['Esteira Ligado'];
-        delete item.values['Esteira Ligado'];
-      }
-      if(item.counts&&Object.hasOwn(item.counts,'Esteira Ligado')){
-        item.counts['Hora Elevador']=item.counts['Esteira Ligado'];
-        delete item.counts['Esteira Ligado'];
-      }
-      const originalId=String(item.equipment??'');const normalizedId=equipmentId(item.equipment);
-      if(normalizedId&&normalizedId!==originalId){item.equipment=normalizedId;reportsNeedCloudMigration=true}
+function canonicalizeValue(value){
+  if(Array.isArray(value))return value.map(canonicalizeValue);
+  if(value&&typeof value==='object'){
+    const sorted={};
+    for(const key of Object.keys(value).sort()){
+      if(value[key]!==undefined)sorted[key]=canonicalizeValue(value[key]);
     }
-    group.equipment=(group.equipment||[]).filter(item=>equipmentId(item.equipment));
-    group.equipmentCount=group.equipment.length;
+    return sorted;
   }
+  if(typeof value==='number'){
+    if(!Number.isFinite(value))return null;
+    return Object.is(value,-0)?0:value;
+  }
+  return value;
 }
-if(!savedReports[DEFAULT_MONTH])savedReports[DEFAULT_MONTH]={month:DEFAULT_MONTH,data:defaultData,times:defaultTimes};
+function reportsSignature(reports){
+  return JSON.stringify(canonicalizeValue(reports));
+}
+function migrateReports(rawReports){
+  let reports={};
+  try{reports=JSON.parse(JSON.stringify(rawReports||{}))||{}}
+  catch{reports={}}
+  let changed=false;
+  for(const report of Object.values(reports)){
+    if(!report||typeof report!=='object')continue;
+    for(const group of Object.values(report.times||{})){
+      if(!group||typeof group!=='object')continue;
+      const list=Array.isArray(group.equipment)?group.equipment:[];
+      for(const item of list){
+        if(!item||typeof item!=='object')continue;
+        if(item.values&&Object.hasOwn(item.values,'Esteira Ligado')){
+          if(!Object.hasOwn(item.values,'Hora Elevador'))item.values['Hora Elevador']=item.values['Esteira Ligado'];
+          delete item.values['Esteira Ligado'];
+          changed=true;
+        }
+        if(item.counts&&Object.hasOwn(item.counts,'Esteira Ligado')){
+          if(!Object.hasOwn(item.counts,'Hora Elevador'))item.counts['Hora Elevador']=item.counts['Esteira Ligado'];
+          delete item.counts['Esteira Ligado'];
+          changed=true;
+        }
+        const originalId=String(item.equipment??'');
+        const normalizedId=equipmentId(item.equipment);
+        if(normalizedId&&normalizedId!==originalId){item.equipment=normalizedId;changed=true}
+      }
+      const filtered=list.filter(item=>item&&equipmentId(item.equipment));
+      if(filtered.length!==list.length)changed=true;
+      group.equipment=filtered;
+      if(group.equipmentCount!==filtered.length){group.equipmentCount=filtered.length;changed=true}
+    }
+  }
+  if(!reports[DEFAULT_MONTH]){
+    reports[DEFAULT_MONTH]=JSON.parse(JSON.stringify({month:DEFAULT_MONTH,data:defaultData,times:defaultTimes}));
+    changed=true;
+  }
+  return {reports,changed};
+}
+const initialMigration=migrateReports(readReports());
+let savedReports=initialMigration.reports;
+let savedReportsSig=reportsSignature(savedReports);
+let reportsNeedCloudMigration=initialMigration.changed;
 if(reportsNeedCloudMigration)saveReportsLocally();
 const CLOUD_DOCUMENT=cloudDb?cloudDb.collection('axiagroDashboard').doc('monthlyReports'):null;
-function setCloudStatus(message,state='ok'){
+function setCloudStatus(message,state='ok',progress=100){
   const status=document.getElementById('cloud-status');if(!status)return;
-  status.textContent=message;status.dataset.state=state;
+  const value=Math.max(0,Math.min(100,Number(progress)||0));
+  status.dataset.state=state;status.title=message;
+  document.getElementById('cloud-status-text').textContent=message;
+  document.getElementById('cloud-progress-bar').style.width=value+'%';
+  document.getElementById('cloud-progress-value').textContent=value+'%';
 }
-function saveReportsLocally(){localStorage.setItem(REPORTS_KEY,JSON.stringify(savedReports))}
+function saveReportsLocally(){
+  savedReportsSig=reportsSignature(savedReports);
+  localStorage.setItem(REPORTS_KEY,JSON.stringify(savedReports));
+}
+function applyRemoteReports(remote,delayMs=0,statusMessage=''){
+  const {reports:normalizedRemote}=migrateReports(remote);
+  const remoteSig=reportsSignature(normalizedRemote);
+  if(remoteSig===savedReportsSig)return false;
+  savedReports=normalizedRemote;
+  saveReportsLocally();
+  if(statusMessage)setCloudStatus(statusMessage,'ok',100);
+  try{
+    if(sessionStorage.getItem(CLOUD_RELOAD_SIG_KEY)===remoteSig){
+      console.warn('Atualização automática ignorada para evitar recarregamento contínuo.');
+      return false;
+    }
+    sessionStorage.setItem(CLOUD_RELOAD_SIG_KEY,remoteSig);
+  }catch{}
+  isReloadingFromCloud=true;
+  if(unsubscribeCloud){unsubscribeCloud();unsubscribeCloud=null}
+  if(delayMs>0)setTimeout(()=>location.reload(),delayMs);
+  else location.reload();
+  return true;
+}
 async function ensureCloudLogin(){
   if(!cloudAuth)return;
   if(cloudAuth.currentUser)return;
@@ -55,35 +124,45 @@ async function ensureCloudLogin(){
 }
 async function saveReportsToCloud(){
   saveReportsLocally();
-  if(!CLOUD_DOCUMENT){setCloudStatus('Dados salvos somente neste computador','warn');return false}
-  try{setCloudStatus('Conectando ao banco…','sync');await ensureCloudLogin();setCloudStatus('Salvando no banco…','sync');await CLOUD_DOCUMENT.set({reports:savedReports,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});setCloudStatus('Dados sincronizados','ok');return true}
-  catch(error){console.error('Erro ao salvar Firebase',error);setCloudStatus('Falha ao sincronizar · cópia local preservada','warn');return false}
+  if(!CLOUD_DOCUMENT){setCloudStatus('Dados salvos somente neste computador','warn',0);return false}
+  isSavingToCloud=true;
+  try{setCloudStatus('Conectando ao banco…','sync',25);await ensureCloudLogin();setCloudStatus('Enviando dados…','sync',70);await CLOUD_DOCUMENT.set({reports:savedReports,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});reportsNeedCloudMigration=false;try{sessionStorage.removeItem(CLOUD_RELOAD_SIG_KEY)}catch{}setCloudStatus('Dados sincronizados','ok',100);return true}
+  catch(error){console.error('Erro ao salvar Firebase',error);setCloudStatus('Falha ao sincronizar · cópia local preservada','warn',0);return false}
+  finally{isSavingToCloud=false}
 }
 async function loadReportsFromCloud(){
-  if(!CLOUD_DOCUMENT){setCloudStatus('Banco não disponível · cópia local','warn');return}
+  if(!CLOUD_DOCUMENT){setCloudStatus('Banco não disponível · cópia local','warn',0);return}
   try{
-    setCloudStatus('Conectando ao banco…','sync');await ensureCloudLogin();setCloudStatus('Sincronizando dados…','sync');const snapshot=await CLOUD_DOCUMENT.get();
+    setCloudStatus('Conectando ao banco…','sync',25);await ensureCloudLogin();setCloudStatus('Baixando dados…','sync',65);const snapshot=await CLOUD_DOCUMENT.get();
     if(!snapshot.exists||!snapshot.data().reports){await saveReportsToCloud();return}
     const remote=snapshot.data().reports;
     if(!remote||typeof remote!=='object'||Array.isArray(remote))throw Error('Dados remotos em formato inválido.');
-    if(reportsNeedCloudMigration){await saveReportsToCloud();return}
-    if(JSON.stringify(remote)!==JSON.stringify(savedReports)){localStorage.setItem(REPORTS_KEY,JSON.stringify(remote));location.reload();return}
-    setCloudStatus('Dados sincronizados','ok');
-  }catch(error){console.error('Erro ao carregar Firebase',error);setCloudStatus(error?.code==='permission-denied'?'Firestore bloqueado · revise as regras':'Sem conexão com o banco · cópia local','warn')}
+    const {reports:normalizedRemote,changed:remoteNeededMigration}=migrateReports(remote);
+    const remoteSig=reportsSignature(normalizedRemote);
+    if(remoteSig!==savedReportsSig){
+      applyRemoteReports(normalizedRemote,0);
+      return;
+    }
+    try{sessionStorage.removeItem(CLOUD_RELOAD_SIG_KEY)}catch{}
+    if(remoteNeededMigration){
+      await saveReportsToCloud();
+      return;
+    }
+    reportsNeedCloudMigration=false;
+    setCloudStatus('Dados sincronizados','ok',100);
+  }catch(error){console.error('Erro ao carregar Firebase',error);setCloudStatus(error?.code==='permission-denied'?'Firestore bloqueado · revise as regras':'Sem conexão com o banco · cópia local','warn',0)}
 }
 function subscribeToCloud(){
-  if(!CLOUD_DOCUMENT||unsubscribeCloud)return;
+  if(!CLOUD_DOCUMENT||unsubscribeCloud||isReloadingFromCloud)return;
   unsubscribeCloud=CLOUD_DOCUMENT.onSnapshot(snapshot=>{
+    if(isSavingToCloud||isReloadingFromCloud||snapshot.metadata?.hasPendingWrites)return;
     if(!snapshot.exists||!snapshot.data()?.reports)return;
     const remote=snapshot.data().reports;
     if(!remote||typeof remote!=='object'||Array.isArray(remote))return;
-    if(JSON.stringify(remote)===JSON.stringify(savedReports))return;
-    localStorage.setItem(REPORTS_KEY,JSON.stringify(remote));
-    setCloudStatus('Dados atualizados por outro computador','ok');
-    setTimeout(()=>location.reload(),700);
+    applyRemoteReports(remote,700,'Dados atualizados por outro computador');
   },error=>{
     console.error('Erro de sincronização em tempo real',error);
-    setCloudStatus(error?.code==='permission-denied'?'Firestore bloqueado · revise as regras':'Sincronização em tempo real indisponível','warn');
+    setCloudStatus(error?.code==='permission-denied'?'Firestore bloqueado · revise as regras':'Sincronização em tempo real indisponível','warn',0);
   });
 }
 const GENERAL_MONTH='__geral__';
@@ -339,7 +418,7 @@ document.getElementById('delete-month-button').addEventListener('click',async()=
   if(currentMonth===GENERAL_MONTH){alert('Selecione um mês individual para excluir.');return}
   if(currentMonth===DEFAULT_MONTH){alert('O mês base de outubro não pode ser excluído. Você pode editá-lo.');return}
   if(!confirm('Excluir '+monthDateParts(currentMonth).capitalized+' do painel e do banco compartilhado?'))return;
-  delete savedReports[currentMonth];await saveReportsToCloud();localStorage.setItem('axiagro.selectedMonth',GENERAL_MONTH);location.reload();
+  delete savedReports[currentMonth];await saveReportsToCloud();localStorage.setItem('axiagro.selectedMonth',GENERAL_MONTH);isReloadingFromCloud=true;location.reload();
 });
 function reportToJsonShape(month,report){
   const reverseFields={
@@ -419,6 +498,7 @@ document.getElementById('save-month-button').addEventListener('click',async()=>{
     savedReports[month]=normalized;
     await saveReportsToCloud();
     localStorage.setItem('axiagro.selectedMonth',month);
+    isReloadingFromCloud=true;
     location.reload();
   }catch(error){message.textContent='Não foi possível salvar: '+error.message}
 });
